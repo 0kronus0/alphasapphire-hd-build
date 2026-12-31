@@ -3,20 +3,20 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**State:** the patch applies cleanly to Stars Deluxe v0.2.4 and its tests pass. It has
-NOT run in an emulator, on a phone, or on GitHub yet. The first build and the first
-start are the real tests.
+**State of 0.2.0:** 0.1.0 runs on Garrett's phone. New here: Save works like pressing the
+game's own Save button, and battles have the HD buttons. The tests pass, but **0.2.0 has
+not run on a phone yet.**
 
-## Muse: build it
+## Muse: build the update
 
-1. Make a new **private** repo on Garrett's GitHub account.
-2. Push everything in this kit, including the hidden `.github` folder.
-3. Open **Actions**. "Build Alpha Sapphire HD menus" starts by itself.
-   If it doesn't, run it by hand (Run workflow).
-4. When it is green, download the artifact **AlphaSapphire-HD**.
+Use the **same private repo** as last time.
+
+1. Replace the files in the repo with the ones in this kit, including the hidden
+   `.github` folder. The important one is `stars-sapphire.patch`.
+2. Commit and push. "Build Alpha Sapphire HD menus" starts by itself in **Actions**.
+3. When it is green, download the artifact **AlphaSapphire-HD**.
    Ignore `patched-source` and `plugin-only`.
-5. Give Garrett the file `1-Stars/stars-sapphire.starsmod`.
-   Keep `2-Manic-backup` for later. He only needs it if Stars doesn't work.
+4. Give Garrett the file `1-Stars/stars-sapphire.starsmod`.
 
 If "Install libctrpf and 3gxtool" fails, that package server was down: re-run the
 failed job. For any other red step, send Opus the last 40 lines of that step.
@@ -27,33 +27,32 @@ Rules:
 - Don't change the numbers in the patch. If they don't match the game, the menus just
   stay off.
 
-## Garrett: put it on the phone (Stars app)
+## Garrett: put the update on the phone (Stars app)
 
-**Copy your save first.** These menus really move Pokemon and use items. If you have
-an Alpha Sapphire save already, export it and keep the copy outside the app.
+**Copy your save first** and keep the copy outside the app. Then close the game.
 
-1. In the Stars app, add your Alpha Sapphire game with **+**.
-   **Don't add the 1.4 update.** The menus only work with the cartridge version.
-2. Save `stars-sapphire.starsmod` to the Files app.
-3. In Stars, open **Mods**, tap **+**, pick the file. Make sure it is turned on.
-4. Start Alpha Sapphire and load your save.
-5. Press **X**.
+1. Save the new `stars-sapphire.starsmod` to the Files app.
+2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
+   Leave the game and your save alone. Nothing needs deleting.
+3. Check that the version says **0.2.0** and that it is turned on.
+4. Start the game and load your save.
 
-**STOP.** Which one do you see?
-- **The new blue menu:** good, go on.
-- **The game's own X menu in a small window:** the HD part stayed off. Send the log (below).
-- **Nothing at all:** the mod isn't on. Check step 3.
+**Test 1: Save.** Press **X**, then **Y**. Finish the save the way the game asks.
+Close the game, start it again.
 
-Then try these, in this order:
-1. Pokemon: move two of them, then move them back.
-2. Use one Potion on a hurt Pokemon.
-3. Give an item, then take it back.
-4. Look through Bag, PC Boxes and Pokedex.
-5. Save. Close the game, start it again, check that everything is there.
-6. One wild battle.
+**STOP.** Is your progress there?
+- **Yes:** go on.
+- **No, or it hangs on the save screen:** turn the mod off, save with the game's own menu, and
+  send Opus the log.
 
-**STOP.** If anything is missing or wrong after step 5, don't save again. Put your
-copied save back and tell Opus.
+**Test 2: one wild battle.** You should see FIGHT, BAG, POKEMON and RUN on the right.
+Pick FIGHT, look at the moves, use one. Open the Bag once and go back.
+
+**STOP.** If the buttons are missing or don't match what the game does, press **L + R**: that
+brings the old small window up. You can finish the battle with it. Then send the log.
+
+**Test 3, whenever they come up:** a DexNav battle, a horde, a double battle, Mega Evolution,
+learning a fifth move, a Pokemon fainting.
 
 | Button | What it does |
 |---|---|
@@ -62,6 +61,8 @@ copied save back and tell Opus.
 | START in Pokemon, Bag or Pokedex | the game's own version of that screen |
 | SELECT in PC Boxes | list of all boxes |
 | L + R | the game's bottom screen by hand: off, corner, large |
+| D-pad, A, B in battle | same as always, the HD buttons follow |
+| R at the moves | Mega Evolution on or off |
 | C-stick, then ZL | move the pointer on that bottom screen, then tap |
 
 You can also tap the HD menus with your finger.
@@ -75,10 +76,28 @@ You can also tap the HD menus with your finger.
 | PC Boxes | HD, **only to look**. Move Pokemon at a real PC, in the window |
 | Pokedex | HD list. A opens the game's own page |
 | Trainer Card, Options, Save | the game's own screen, in a window |
-| **Battle and map** | **not HD yet.** The game's bottom screen in a window |
+| Battle: FIGHT, BAG, POKEMON, RUN, the moves, Mega | HD, with PP and how effective each move is |
+| Battle: Bag, party, choosing a target, yes or no, forgetting a move | the game's own screen, in a window that comes and goes by itself |
+| Triple and rotation battles: the moves | the game's own screen, in a window |
+| Map, DexNav, PokeNav, contests, soaring, shops | the game's own screen, in a window |
 
-Battle and map are missing because the game keeps them in separate files that weren't
-in the code file Garrett sent. The module extractor page he got with this kit pulls them out.
+Anything the menus don't recognise stays the game's own screen on purpose. HP bars and battle
+text on the top picture are still the game's own.
+
+**To get the old battle window back:** put the line `DllBattle = panel` under `[scenes]` in
+`stars-sapphire.ini`.
+
+## Smooth as possible
+
+1. Stars, Settings: turn on **Performance overlay**. Speed should stay at 100%.
+   Alpha Sapphire itself runs at 30 frames a second. That is normal.
+2. Profile: **Balanced**. Turn on **Asynchronous shader building**. Leave **Anti-aliasing (MSAA)**
+   and frame generation off.
+3. Speed always 100% and you still see dips in big battles? Try **Balanced (60 FPS)**. It gives the
+   emulated 3DS a faster processor. This mod has no 60 FPS mode, so the game stays at 30.
+   If the speed falls below 100%, go back to Balanced.
+4. Heat causes the worst dips: Low Power Mode off, case off, no charging while playing.
+5. Small hitches the first time you see a new place or attack are normal and go away.
 
 ## Other limits
 
@@ -132,6 +151,6 @@ Only if Stars doesn't work.
 ## Send back
 
 - `stars-sapphire.log` from the top of the emulator's SD folder. Good lines are
-  `X menu hook: 0` and `names: in`.
-- A screenshot of the X menu, and of anything that looks wrong.
-- What happened in the six tries above.
+  `X menu hook: 0`, `names: in`, `order: done` and `battle: command`.
+- A screenshot of a battle, and of anything that looks wrong.
+- What happened in the three tests above.

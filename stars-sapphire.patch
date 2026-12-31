@@ -10,10 +10,10 @@ index 1662a67..eb6f717 100644
  
 diff --git a/plugin/Includes/Gen6.hpp b/plugin/Includes/Gen6.hpp
 new file mode 100644
-index 0000000..61a33a4
+index 0000000..e0a3e9e
 --- /dev/null
 +++ b/plugin/Includes/Gen6.hpp
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,277 @@
 +#pragma once
 +
 +// Pokemon Alpha Sapphire (cartridge version, title 000400000011C500): where the game keeps what the HD menus show,
@@ -60,6 +60,7 @@ index 0000000..61a33a4
 +        // The game's own functions the menus call, on the game's thread (Gen6Main.cpp).
 +        static const u32 MenuSelect = 0x3D69A4;     // the open X menu, once a frame: starts the picked entry's app
 +        static const u32 MenuAsk = 0x19C4C0;        // the import it asks "was entry N picked?" (ldr pc, [pc, #-4]; target)
++        static const u32 MenuCursor = 0x82;         // the X menu's bottom screen: the entry A picks (a byte, 0 to 5)
 +        static const u32 PartySwap = 0x3B6044;      // PokeParty: (party, a, b)
 +        static const u32 GetHeldItem = 0x4D2E90;    // CoreParam: (mon)
 +        static const u32 SetHeldItem = 0x3B54C8;    // CoreParam: (mon, item)
@@ -123,6 +124,9 @@ index 0000000..61a33a4
 +    // Party, in order. An unreadable one comes back as Pk7Form::Invalid. `params` (optional) gets the PokemonParam
 +    // addresses.
 +    std::vector<Pk7> ReadParty(const MemRead &read, const Where &at, u32 *params = nullptr);
++
++    // One PokemonParam. False: there is none at that address.
++    bool ReadMon(const MemRead &read, u32 address, Pk7 &mon);
 +
 +    static const u32 BoxCount = 31, BoxSlots = 30;
 +    struct BoxInfo
@@ -287,12 +291,97 @@ index 0000000..61a33a4
 +    bool ItemIconIndex(const MemRead &read, u16 item, u16 &icon);
 +}
 +}
+diff --git a/plugin/Includes/Gen6Battle.hpp b/plugin/Includes/Gen6Battle.hpp
+new file mode 100644
+index 0000000..faeb938
+--- /dev/null
++++ b/plugin/Includes/Gen6Battle.hpp
+@@ -0,0 +1,79 @@
++#pragma once
++
++// The HD battle buttons over Alpha Sapphire's own battle (docs/ALPHA-SAPPHIRE.md): FIGHT / BAG / POKEMON / RUN and the
++// moves, drawn with the Ultra Sun build's battle art. The game keeps doing everything: its bottom screen's buttons take
++// the D-pad, A and B as ever, and this shows what is on them and which one is chosen. Anything it doesn't know (Bag,
++// party, targets, questions) is the game's own screen in the window. Pure code: tests/ plays it on made-up memory.
++
++#include <string>
++
++#include "Gen6.hpp"
++#include "Gen6Flow.hpp"
++#include "Screens/BattleHud.hpp"
++
++namespace OneScreen
++{
++namespace Gen6
++{
++    // DllBattle's class tables, from its base, and where its screens hang.
++    namespace Battle
++    {
++        static const u32 VtMainProc = 0xE55AC, VtView = 0xE57BC, VtCommand = 0xE5AEC, VtMoves = 0xE5BEC;
++        static const u32 ProcMain = 0x3C, MainView = 0x14, MainClient = 0x815, MainParties = 0x42C, PartySize = 0x1C;
++        static const u32 ViewScreens = 0x190, ScreensMode = 0x78, ScreensCommand = 0x7C, ScreensMoves = 0x80, ScreensSize = 0x288;
++    }
++
++    struct BattleSnap
++    {
++        enum class Page : u8 { None, Command, Moves };
++        bool in = false;            // a battle whose every part is where it should be
++        Page page = Page::None;     // which of the two waits for a choice
++        u8 mode = 0;                // 0 single; 1 double, 2 triple, 3 rotation, 4 horde
++        bool prompt = false;        // the Bag, a party list or a question is up
++        u8 commandResult = 7, moveResult = 8;       // what was chosen last on each (7 / 8: nothing yet)
++        u8 cursor = 0;              // the game's: command 0 fight, 1 run, 2 Pokemon, 3 Bag; moves 0-3, 4 Mega, 5 back, 6 info
++        u32 cursorAt = 0;           // where that byte is
++        bool back = false, runOff = false;      // the second of two: RUN is BACK; RUN isn't there
++        bool mega = false, megaOn = false;
++        u8 count = 0;
++        struct { u16 id = 0; u8 pp = 0, max = 0; } move[4];
++        u32 mon = 0, foe = 0;       // PokemonParam: who chooses, and in single battles who stands opposite
++    };
++    // `scene`: the running GameProc (its class table belongs to DllBattle).
++    BattleSnap ReadBattle(const MemRead &read, u32 scene);
++
++    // How a move of this type does against these two: 0 nothing, 1 normal, 2 more, 3 less.
++    u8 EffectOn(u8 move, const u8 types[2]);
++
++    class BattlePage
++    {
++    public:
++        void Setup(const MemRead &read, const Library *text) { m_read = read; m_text = text; }
++        // Once a frame while a battle runs; `now` in milliseconds.
++        void Step(const BattleSnap &snap, u64 now);
++        void Leave(void);
++        bool Shown(void) const { return m_page != BattleSnap::Page::None; }
++        // What the game's bottom screen gets meanwhile.
++        Window Bottom(void) const { return m_page != BattleSnap::Page::None || !m_window ? Window::Off : m_snap.mode == 0 ? Window::Centred : Window::Corner; }
++        u32 Version(void) const { return m_version; }
++        bool Moving(u64 now) const;
++        UI::Rect Area(void) const;
++        void Draw(UI::Canvas &canvas, u64 now) const;
++        // The game's cursor number for what is at (x, y); -1 nothing.
++        int Tap(int x, int y) const;
++        std::string Describe(void) const;
++
++    private:
++        void Fill(void);
++        MemRead m_read;
++        const Library *m_text = nullptr;
++        BattleSnap m_snap;
++        BattleSnap::Page m_page = BattleSnap::Page::None;
++        bool m_window = false;
++        u64 m_shownAt = 0, m_cursorAt = 0, m_goneAt = 0, m_fightAt = 0, m_promptAt = 0, m_megaAt = 0;
++        int m_from = -1;
++        u32 m_version = 1;
++        Screens::Hud::MovePlate m_plates[4];
++    };
++}
++}
 diff --git a/plugin/Includes/Gen6Flow.hpp b/plugin/Includes/Gen6Flow.hpp
 new file mode 100644
-index 0000000..e1c59e8
+index 0000000..d162e65
 --- /dev/null
 +++ b/plugin/Includes/Gen6Flow.hpp
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,174 @@
 +#pragma once
 +
 +// Which of the three shows on Alpha Sapphire's top screen: the HD menus, the game's bottom screen in a window, or just
@@ -428,6 +517,7 @@ index 0000000..e1c59e8
 +            else if (m_phase == Phase::Launch || m_phase == Phase::Native) w = Window::Centred;
 +            else if (m_phase == Phase::Away && in.scene == "DllField") w = Window::Centred;      // saving
 +            else if (m_phase == Phase::Field && m_nav) w = Window::Centred;
++            if (w != m_base) { m_own = false; m_base = w; }
 +            bool put = false;       // B or the key took the PokeNav's window away: not a turn of the key as well
 +            if (m_nav && m_phase == Phase::Field && ++m_navShown > 20 && (in.back || in.toggle))
 +            {
@@ -461,7 +551,7 @@ index 0000000..e1c59e8
 +        Phase m_phase = Phase::Field;
 +        int m_steady = 0, m_quiet = 100, m_wait = 0, m_navShown = 0, m_away = 0, m_since = 1000;
 +        bool m_own = false, m_nav = false, m_event = false, m_left = false;
-+        Window m_window = Window::Off;
++        Window m_window = Window::Off, m_base = Window::Off;
 +        std::string m_scene;
 +    };
 +}
@@ -743,7 +833,7 @@ index 0000000..e468267
 +    static const int BagTabFirst = SD_GEN6 ? 1 : 0;
 +}
 diff --git a/plugin/Makefile b/plugin/Makefile
-index 2fd9395..b4a3969 100644
+index 2fd9395..d6061a9 100644
 --- a/plugin/Makefile
 +++ b/plugin/Makefile
 @@ -14,10 +14,19 @@ CTRPFLIB ?= $(DEVKITPRO)/libctrpf
@@ -756,7 +846,7 @@ index 2fd9395..b4a3969 100644
 +ifeq ($(SD_GEN6),1)
 +PLGNAME  := stars-sapphire
 +BUILD    := Build-sapphire
-+SAPPHIRE_VERSION ?= 0.1.0
++SAPPHIRE_VERSION ?= 0.2.0
 +else
  PLGNAME  := usum-onescreen
 +BUILD    := Build
@@ -786,7 +876,7 @@ index 2fd9395..b4a3969 100644
 +ifeq ($(SD_GEN6),1)
 +SAPPHIRE_FILES := ActionQueue.cpp BagList.cpp BagStyled.cpp BattleHud.cpp BoxData.cpp BoxesGrid.cpp BoxesStyled.cpp \
 +                  Buttons.cpp Cursor.cpp Demo.cpp Design.cpp Device.cpp DexStyled.cpp Font.cpp Game.cpp \
-+                  GameAssets.cpp Gen6Data.cpp Gen6Icons.cpp Gen6Lang.cpp Gen6Main.cpp Gen6Menu.cpp Gen6Stubs.cpp \
++                  GameAssets.cpp Gen6Battle.cpp Gen6Data.cpp Gen6Icons.cpp Gen6Lang.cpp Gen6Main.cpp Gen6Menu.cpp Gen6Stubs.cpp \
 +                  Glyphs.cpp GpuQuad.cpp Icons.cpp InputCapture.cpp Layer.cpp LayerGpu.cpp Panel.cpp PartyData.cpp \
 +                  PartyMenu.cpp PartyStyled.cpp PerfGate.cpp PlateKit.cpp PokeIcons.cpp PokedexList.cpp Raster.cpp \
 +                  Record.cpp RomfsText.cpp Scene.cpp ScreenBuffer.cpp Settings.cpp SettingsFile.cpp Slices.cpp \
@@ -861,12 +951,321 @@ index 8acf604..9a34859 100644
  
      const GameInfo *DetectGame(void)
      {
+diff --git a/plugin/Sources/Gen6Battle.cpp b/plugin/Sources/Gen6Battle.cpp
+new file mode 100644
+index 0000000..8a55258
+--- /dev/null
++++ b/plugin/Sources/Gen6Battle.cpp
+@@ -0,0 +1,303 @@
++// The HD battle buttons over Alpha Sapphire's own battle (Gen6Battle.hpp).
++
++#include "Gen6Battle.hpp"
++
++#include <algorithm>
++#include <cstdio>
++
++#include "Lang.hpp"
++#include "UI/GameAssets.hpp"
++#include "UI/StyleD.hpp"
++
++namespace OneScreen
++{
++namespace Gen6
++{
++    namespace Hud = Screens::Hud;
++    using Page = BattleSnap::Page;
++
++    static u32 Get32(const u8 *p) { return p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24; }
++    static bool Word(const MemRead &read, u32 at, u32 &out)
++    {
++        u8 raw[4];
++        if (!read(at, raw, 4)) return false;
++        out = Get32(raw);
++        return true;
++    }
++
++    // Moves (rows) against types (columns), in the game's order: Normal, Fighting, Flying, Poison, Ground, Rock, Bug, Ghost,
++    // Steel, Fire, Water, Grass, Electric, Psychic, Ice, Dragon, Dark, Fairy. In halves.
++    static const char *const Chart[18] =
++    {
++        "222221201222222222", "421124104222214241", "242221421224122222",
++        "222111210224222224", "220424124421422222", "214212421422224222",
++        "211122211124242241", "022222242222242212", "222224221112124224",
++        "222221424114224122", "222244222411222122", "221144121141222122",
++        "224202222241122122", "242422221222212202", "224242221114221422",
++        "222222221222222420", "212222242222242211", "242122221122222442",
++    };
++    u8 EffectOn(u8 move, const u8 types[2])
++    {
++        if (move >= 18 || types[0] >= 18) return 1;
++        int v = Chart[move][types[0]] - '0';
++        if (types[1] < 18 && types[1] != types[0]) v *= Chart[move][types[1]] - '0';
++        else v *= 2;
++        return v == 0 ? 0 : v == 4 ? 1 : v > 4 ? 2 : 3;
++    }
++
++    // One of the two button screens: is it on, and has nothing been pressed on it yet?
++    static bool Waits(const MemRead &read, const u8 *app, u32 state, u32 layout, u32 buttons)
++    {
++        u32 work = 0;
++        u8 off = 1, shown = 0;
++        return app[0x24] == 0 && app[state] == 0 && Get32(app + layout) != 0 && Get32(app + buttons) != 0
++               && Word(read, Get32(app + layout) + 4, work) && work != 0 && read(work + 5, &shown, 1) && shown != 0
++               && read(Get32(app + buttons) + 0x24, &off, 1) && off == 0;
++    }
++
++    BattleSnap ReadBattle(const MemRead &read, u32 scene)
++    {
++        namespace B = Battle;
++        BattleSnap s;
++        u32 vt = 0, main = 0, view = 0, screens = 0, viewVt = 0;
++        if (scene == 0 || !Word(read, scene, vt)) return s;
++        const u32 base = vt - B::VtMainProc;
++        if ((base & 0xFFF) != 0 || !Word(read, scene + B::ProcMain, main) || main == 0 || !Word(read, main + B::MainView, view) || view == 0
++            || !Word(read, view, viewVt) || viewVt != base + B::VtView || !Word(read, view + B::ViewScreens, screens) || screens == 0)
++            return s;
++        static u8 c[B::ScreensSize];
++        if (!read(screens, c, sizeof(c)) || Get32(c) != view || c[B::ScreensMode] > 4) return s;
++        s.in = true;
++        s.mode = c[B::ScreensMode];
++
++        // Each of these holds the screen it has open first and those it is made of behind: the party lists (one to look,
++        // one to choose), the Bag, a question, the moves to forget one of. A question's screen outlives its answer; what
++        // is open doesn't.
++        const auto open = [](u32 at, int parts)
++        {
++            if (Get32(c + at) == 0) return false;
++            for (int i = 1; i <= parts; i++)
++                if (Get32(c + at + 4 * i) != 0) return true;
++            return false;
++        };
++        s.prompt = open(0xF8, 5) || open(0x194, 5) || open(0x1F0, 5) || open(0x240, 1) || open(0x26C, 3);
++
++        u32 table = 0, cursor = 0;
++        static u8 app[0x130];
++        const u32 command = Get32(c + B::ScreensCommand), moves = Get32(c + B::ScreensMoves);
++        if (command != 0 && read(command, app, 0x12C) && Get32(app) == base + B::VtCommand)
++        {
++            s.commandResult = app[0xFC];
++            s.back = app[0xD6] != 0;
++            s.runOff = app[0xD5] == 0;
++            if (Waits(read, app, 0x120, 0x110, 0x118) && (cursor = Get32(app + 0x11C)) != 0 && read(cursor + 0x14, &s.cursor, 1) && s.cursor < 4)
++            {
++                s.page = Page::Command;
++                s.cursorAt = cursor + 0x14;
++            }
++        }
++        if (moves != 0 && Word(read, moves, table) && table == base + B::VtMoves && read(moves, app, 0x10C))
++        {
++            s.moveResult = app[0xE3];
++            s.mega = app[0xD5] != 0 && app[0xD6] != 0 && app[0xD7] == 0;
++            s.megaOn = s.mega && app[0xE5] != 0;
++            u8 at = 0;
++            if (app[0xD9] == 0 && Waits(read, app, 0x104, 0xF4, 0xFC) && (cursor = Get32(app + 0x100)) != 0 && read(cursor + 0x14, &at, 1) && at < 7)
++            {
++                // Who chooses: a place in our client's party; opposite in a single battle stands the other one's first.
++                u8 client = 0xFF, party[B::PartySize], line[3 * 14 + 4], count = 0;
++                u32 who = 0;
++                const u32 parties = main + B::MainParties;
++                if (read(main + B::MainClient, &client, 1) && client < 2 && read(parties + client * B::PartySize, party, sizeof(party))
++                    && app[0xDA] < party[0x18] && party[0x18] <= 6 && (who = Get32(party + 4 * app[0xDA])) != 0 && read(who + 0x152, &count, 1)
++                    && count >= 1 && count <= 4 && read(who + 0x11C, line, sizeof(line)) && Word(read, who, s.mon))
++                {
++                    s.count = count;
++                    for (int i = 0; i < count; i++)
++                    {
++                        s.move[i].id = (u16)(line[14 * i] | line[14 * i + 1] << 8);
++                        s.move[i].pp = line[14 * i + 2];
++                        s.move[i].max = line[14 * i + 3];
++                    }
++                    if (s.mode == 0 && read(parties + (client ^ 1) * B::PartySize, party, sizeof(party)) && party[0x18] >= 1 && party[0x18] <= 6
++                        && Get32(party) != 0)
++                        Word(read, Get32(party), s.foe);
++                    s.page = Page::Moves;
++                    s.cursor = at;
++                    s.cursorAt = cursor + 0x14;
++                }
++            }
++        }
++        return s;
++    }
++
++    static float Since(u64 at, u64 now) { return at == 0 || now < at ? 100.f : (float)(now - at) / 1000.f; }
++    static bool Still(void) { return UI::StyleD::CurrentMotion() != UI::Entrance::Motion::Full; }
++    static const u64 Between = 600;     // from one question to the next
++    static const u64 Linger = 180;      // a page goes this long after its choice (the art's press)
++
++    // The command buttons in the art's order (FIGHT, BAG, POKEMON, RUN) and back: the same table both ways.
++    static int Command(int i) { static const int to[4] = { 0, 3, 2, 1 }; return i >= 0 && i < 4 ? to[i] : -1; }
++
++    void BattlePage::Leave(void)
++    {
++        if (m_page != Page::None || m_window) m_version++;
++        m_page = Page::None;
++        m_window = false;
++        m_snap = BattleSnap();
++        m_goneAt = m_fightAt = m_promptAt = 0;
++        m_from = -1;
++    }
++
++    void BattlePage::Fill(void)
++    {
++        u8 types[2] = { 0xFF, 0xFF };
++        Pk7 foe;
++        if (m_text != nullptr && m_snap.foe != 0 && ReadMon(m_read, m_snap.foe, foe) && foe.form != Pk7Form::Invalid)
++        {
++            const Personal &p = m_text->Of(foe.species, foe.altForm);
++            if (p.read) { types[0] = p.types[0]; types[1] = p.types[1]; }
++        }
++        for (int i = 0; i < 4; i++)
++        {
++            Hud::MovePlate &m = m_plates[i];
++            m = Hud::MovePlate();
++            if (i >= m_snap.count) continue;
++            const u16 id = m_snap.move[i].id;
++            const UI::MoveInfo info = UI::GetGameAssets() != nullptr ? UI::GetGameAssets()->Move(id) : UI::MoveInfo();
++            m.name = m_text != nullptr ? m_text->Move(id) : std::string();
++            m.type = info.valid ? info.type : 0;
++            m.category = info.valid ? info.category : 0xFF;
++            m.effect = info.valid && info.category != 0 && types[0] < 18 ? EffectOn(info.type, types) : 0xFF;
++            m.pp = m_snap.move[i].pp;
++            m.maxPp = m_snap.move[i].max;
++        }
++    }
++
++    void BattlePage::Step(const BattleSnap &snap, u64 now)
++    {
++        if (!snap.in) { Leave(); return; }
++        const BattleSnap was = m_snap;
++        m_snap = snap;
++        if (snap.prompt && snap.page == Page::None)
++        {
++            m_promptAt = now;
++            if (!m_window) { m_window = true; m_version++; }
++        }
++        // What the window was for is over: the turn plays without it. (One question may follow another: a moment's wait.)
++        else if (m_window && m_promptAt != 0 && now - m_promptAt >= Between) { m_window = false; m_promptAt = 0; m_version++; }
++        if (snap.page != Page::None)
++        {
++            const bool fresh = m_page != snap.page || m_goneAt != 0;
++            m_window = false;
++            m_promptAt = 0;
++            m_goneAt = 0;
++            if (fresh)
++            {
++                if (m_page != snap.page || snap.page == Page::Command) m_shownAt = now;
++                m_page = snap.page;
++                m_from = -1;
++                m_cursorAt = 0;
++                Fill();
++                m_version++;
++            }
++            else
++            {
++                bool same = snap.mon == was.mon && snap.foe == was.foe && snap.count == was.count;
++                for (int i = 0; i < 4; i++) same = same && snap.move[i].id == was.move[i].id && snap.move[i].pp == was.move[i].pp;
++                if (!same) { Fill(); m_version++; }
++                if (snap.cursor != was.cursor) { m_from = was.cursor; m_cursorAt = now; m_version++; }
++                if (snap.megaOn != was.megaOn) { m_megaAt = now; m_version++; }
++                if (snap.back != was.back || snap.runOff != was.runOff || snap.mega != was.mega) m_version++;
++            }
++            return;
++        }
++        if (m_page == Page::None) return;
++        // The page that was up has its answer: what comes next decides about the window.
++        if (m_goneAt == 0)
++        {
++            m_goneAt = now;
++            const u8 chose = m_page == Page::Command ? snap.commandResult : snap.moveResult;
++            if (m_page == Page::Command) m_window = !(chose == 0 || chose == 4 || chose == 5);     // the moves, the end, the one before
++            else m_window = !(chose == 0 || (chose == 1 && snap.mode == 0));                        // back, or the turn
++            if (m_page == Page::Command && chose == 0) m_fightAt = now;
++            m_snap.cursor = was.cursor;
++            m_version++;
++        }
++        else m_snap.cursor = was.cursor;
++        if (now - m_goneAt >= Linger || m_window) { m_page = Page::None; m_goneAt = 0; m_version++; }
++    }
++
++    UI::Rect BattlePage::Area(void) const
++    {
++        return m_page == Page::Moves ? Hud::MovesBox() : Hud::CommandBox();
++    }
++
++    static Hud::Clock ClockOf(u64 shown, u64 moved, u64 gone, int from, u64 now)
++    {
++        Hud::Clock c;
++        c.shown = Since(shown, now);
++        c.cursor = Since(moved, now);
++        c.from = from;
++        c.press = gone != 0 ? Since(gone, now) : -1.f;
++        c.reduced = Still();
++        return c;
++    }
++
++    bool BattlePage::Moving(u64 now) const
++    {
++        if (!Shown()) return false;
++        const Hud::Clock c = ClockOf(m_shownAt, m_cursorAt, m_goneAt, m_from, now);
++        return m_page == Page::Command ? Hud::CommandsMoving(c) : Hud::MovesMoving(c, -1.f) || Since(m_megaAt, now) < 0.2f;
++    }
++
++    void BattlePage::Draw(UI::Canvas &canvas, u64 now) const
++    {
++        Hud::Clock c = ClockOf(m_shownAt, m_cursorAt, m_goneAt, m_from, now);
++        if (m_page == Page::Command)
++        {
++            Hud::CommandLabels labels = Hud::CommandTr();
++            if (m_snap.back) labels.label[3] = TR("battle.cmd.back", "BACK", "Battle command button in place of RUN for the second Pokemon, caps. Max 8");
++            labels.off[3] = m_snap.runOff;
++            c.from = Command(m_from);
++            Hud::DrawCommands(canvas, labels, Hud::Look::D, Command(m_snap.cursor), c);
++        }
++        else if (m_page == Page::Moves)
++        {
++            Hud::MoveLabels labels = Hud::MoveTr();
++            Hud::PowerButton power;
++            const auto here = [this](int at, const std::string &text) { return m_snap.cursor == at ? "> " + text : text; };
++            // The game's cursor goes on past the moves: Mega Evolution, back, the move's card.
++            labels.back = here(5, labels.back);
++            labels.info = m_snap.cursor == 6 ? here(6, labels.info) : std::string();
++            if (m_snap.mega)
++            {
++                power.kind = 1;
++                power.on = m_snap.megaOn;
++                power.since = Since(m_megaAt, now);
++                power.label = here(4, TR("battle.power.mega", "Mega Evolve", "The power button beside the moves. Max 14"));
++            }
++            if (c.from > 3) c.from = -1;
++            Hud::DrawMoves(canvas, m_plates, m_snap.count, labels, Hud::Look::D, m_snap.cursor < 4 ? m_snap.cursor : -1, c, -1.f, power);
++        }
++    }
++
++    int BattlePage::Tap(int x, int y) const
++    {
++        if (m_goneAt != 0) return -1;
++        if (m_page == Page::Command) return Command(Hud::CommandAt(x, y));
++        if (m_page != Page::Moves) return -1;
++        if (m_snap.mega && Hud::PowerAt(x, y, Hud::Look::D)) return 4;
++        const int move = Hud::MoveAt(x, y, m_snap.count);
++        return move;
++    }
++
++    std::string BattlePage::Describe(void) const
++    {
++        char text[64];
++        std::snprintf(text, sizeof(text), "%s cursor %u mode %u window %d", m_page == Page::Command ? "command" : m_page == Page::Moves ? "moves" : "none",
++                      m_snap.cursor, m_snap.mode, m_window ? 1 : 0);
++        return text;
++    }
++}
++}
 diff --git a/plugin/Sources/Gen6Data.cpp b/plugin/Sources/Gen6Data.cpp
 new file mode 100644
-index 0000000..d986780
+index 0000000..28f5a7e
 --- /dev/null
 +++ b/plugin/Sources/Gen6Data.cpp
-@@ -0,0 +1,733 @@
+@@ -0,0 +1,739 @@
 +#include "Gen6.hpp"
 +
 +#include <algorithm>
@@ -1022,6 +1421,14 @@ index 0000000..d986780
 +        return items;
 +    }
 +
++    bool ReadMon(const MemRead &read, u32 address, Pk7 &mon)
++    {
++        u8 param[0x10], core[Pk7CoreSize], calc[Pk7CalcSize];
++        if (!read(address, param, sizeof(param)) || Get32(param) != Addr::VtPokemonParam || !read(Get32(param + 4), core, sizeof(core))) return false;
++        mon = DecodePk7(core, read(Get32(param + 8), calc, sizeof(calc)) ? calc : nullptr);
++        return true;
++    }
++
 +    std::vector<Pk7> ReadParty(const MemRead &read, const Where &at, u32 *params)
 +    {
 +        std::vector<Pk7> party;
@@ -1030,10 +1437,8 @@ index 0000000..d986780
 +        for (u32 i = 0; i < raw[0x18]; i++)
 +        {
 +            Pk7 mon;
-+            u8 param[0x10], core[Pk7CoreSize], calc[Pk7CalcSize];
 +            const u32 address = Get32(raw + i * 4);
-+            if (read(address, param, sizeof(param)) && Get32(param) == Addr::VtPokemonParam && read(Get32(param + 4), core, sizeof(core)))
-+                mon = DecodePk7(core, read(Get32(param + 8), calc, sizeof(calc)) ? calc : nullptr);
++            ReadMon(read, address, mon);
 +            if (params != nullptr) params[i] = address;
 +            party.push_back(mon);
 +        }
@@ -1747,10 +2152,10 @@ index 0000000..bf93249
 +}
 diff --git a/plugin/Sources/Gen6Main.cpp b/plugin/Sources/Gen6Main.cpp
 new file mode 100644
-index 0000000..242624b
+index 0000000..8febf66
 --- /dev/null
 +++ b/plugin/Sources/Gen6Main.cpp
-@@ -0,0 +1,664 @@
+@@ -0,0 +1,766 @@
 +// Stars Deluxe's screens over Pokemon Alpha Sapphire: the plugin's start, its frame and its one hook into the game's X
 +// menu (docs/ALPHA-SAPPHIRE.md). Built instead of main.cpp with `make SD_GEN6=1`.
 +//
@@ -1780,6 +2185,7 @@ index 0000000..242624b
 +#include "Cursor.hpp"
 +#include "Game.hpp"
 +#include "Gen6.hpp"
++#include "Gen6Battle.hpp"
 +#include "Gen6Flow.hpp"
 +#include "Gen6Menu.hpp"
 +#include "Gen6Panel.hpp"
@@ -1873,6 +2279,8 @@ index 0000000..242624b
 +    static volatile bool s_asked = false;
 +    static Hook s_menuHook;
 +    static const u32 SettledBeats = 8;      // the menu has opened for good before anything is done in it
++    static u32 s_pressed = 0;               // frames the entry asked for has been pressed (the game's thread only)
++    static const u32 PressBeats = 48;
 +
 +    // Stands in for "was entry N picked?" for one call of the game's X menu.
 +    static u32 PickedInstead(u32, u32 code)
@@ -1919,10 +2327,38 @@ index 0000000..242624b
 +        const u32 now = (u32)osGetTime();
 +        s_run = now - s_runTick < 500 ? s_run + 1 : 1;
 +        s_runTick = now;
++        if (s_pressed != 0 && s_stage.load(std::memory_order_acquire) != Posted)       // taken back meanwhile
++        {
++            s_pressed = 0;
++            ButtonsActionSet(0);
++        }
 +        if (s_run >= SettledBeats && s_stage.load(std::memory_order_acquire) == Posted)
 +        {
 +            if (s_order.kind == G::Order::Open)
 +            {
++                // The way a player does it: the game's own cursor on the entry, and A. Its bottom screen then plays its part
++                // too (saving waits for that part: a choice made for it alone leaves the save screen hanging).
++                *(volatile u8 *)(menu + G::Addr::MenuCursor) = (u8)s_order.entry;
++                if (++s_pressed <= PressBeats)
++                {
++                    ButtonsActionSet(s_pressed % 12 < 6 ? (u32)Key::A : 0u);
++                    const u32 result = hook.OriginalFunction<u32>(menu, manager);
++                    if (result != 0)
++                    {
++                        ButtonsActionSet(0);
++                        s_pressed = 0;
++                        s_run = 0;
++                        Finish(true, "");
++                    }
++                    return result;
++                }
++                ButtonsActionSet(0);
++                s_pressed = 0;
++                if (s_order.entry == G::Entry::Save)
++                {
++                    Finish(false, "the game's menu didn't take A");
++                    return hook.OriginalFunction<u32>(menu, manager);
++                }
 +                volatile u32 *const target = (volatile u32 *)(G::Addr::MenuAsk + 4);
 +                const u32 real = *target;
 +                s_wantCode = (u32)s_order.entry + G::EntryCode;
@@ -1945,6 +2381,8 @@ index 0000000..242624b
 +
 +    static Mutex s_lock;                    // the menu and what it draws from
 +    static G::Menu *s_menu = nullptr;
++    static G::BattlePage s_battle;          // the battle's buttons; never up together with the menu
++    static volatile bool s_battleOn = false;
 +    static G::Library *s_library = nullptr;
 +    static UI::GameAssets *s_assets = nullptr;
 +    static std::map<u16, UI::Image> s_itemIcons;
@@ -2030,11 +2468,13 @@ index 0000000..242624b
 +            XMenuSetDock(host);
 +            PartySetDock(host);
 +            const u64 now = osGetTime();
-+            const UI::Rect area = s_menu->Area();
-+            bool redraw = s_drawnVersion != s_menu->Version() || s_menu->Moving(now) || styled != s_styled;
++            const bool battle = s_battle.Shown();
++            const UI::Rect area = battle ? s_battle.Area() : s_menu->Area();
++            const u32 version = battle ? s_battle.Version() | 0x80000000u : s_menu->Version() & 0x7FFFFFFFu;
++            bool redraw = s_drawnVersion != version || (battle ? s_battle.Moving(now) : s_menu->Moving(now)) || styled != s_styled;
 +            if (fresh || !s_layer.Matches(fb) || area.x != s_area.x || area.y != s_area.y || area.w != s_area.w || area.h != s_area.h || styled != s_styled)
 +            {
-+                if (!s_layer.SetupHiRes(fb, area, s_menu->Radius(), UI::MenuSlot, pixels, UI::ScreenBuffer::Bytes))
++                if (!s_layer.SetupHiRes(fb, area, battle ? 0 : s_menu->Radius(), UI::MenuSlot, pixels, UI::ScreenBuffer::Bytes))
 +                {
 +                    s_lock.Unlock();
 +                    return false;
@@ -2043,11 +2483,11 @@ index 0000000..242624b
 +                s_styled = styled;
 +                redraw = true;
 +            }
-+            if (redraw && s_menu->Shown())
++            if (redraw && (battle || s_menu->Shown()))
 +            {
-+                const u32 version = s_menu->Version();
 +                UI::Canvas canvas = s_layer.Begin();
-+                s_menu->Draw(canvas, now);
++                if (battle) s_battle.Draw(canvas, now);
++                else s_menu->Draw(canvas, now);
 +                s_drawnVersion = version;
 +            }
 +            s_lock.Unlock();
@@ -2063,12 +2503,16 @@ index 0000000..242624b
 +    static const u32 AllKeys = Key::A | Key::B | Key::X | Key::Y | Key::L | Key::R | Key::ZL | Key::ZR | Key::Start | Key::Select | Key::DPadUp
 +                               | Key::DPadDown | Key::DPadLeft | Key::DPadRight;
 +
++    static u32 s_sceneAt = 0;       // the running GameProc
++
 +    static std::string SceneName(void)
 +    {
++        s_sceneAt = 0;
 +        u32 manager = 0, procs = 0, entry = 0, scene = 0, vtable = 0;
 +        if (!Process::Read32(G::Addr::GameManager, manager) || manager == 0 || !Process::Read32(manager + 0x14, procs) || procs == 0
 +            || !Process::Read32(procs + 0x10, entry) || entry == 0 || !Process::Read32(entry + 0x0C, scene) || scene == 0 || !Process::Read32(scene, vtable))
 +            return "";
++        s_sceneAt = scene;
 +        return CroModuleName(CroModuleOf(vtable));
 +    }
 +
@@ -2139,6 +2583,65 @@ index 0000000..242624b
 +        s_postedAt = now;
 +    }
 +
++    // The battle's buttons: what the game's bottom screen shows, drawn over the picture. The keys stay the game's; only
++    // the finger is ours while they are up. True while the battle is one we know.
++    static bool BattleFrame(const G::Flow::In &in, u64 now)
++    {
++        const bool own = std::any_of(s_ownWindows.begin(), s_ownWindows.end(), [](const G::SceneWindows::value_type &w) { return w.first == "DllBattle"; });
++        const bool on = in.hd && !own && in.scene == "DllBattle" && s_sceneAt != 0;
++        // Every other frame (the battle itself runs at 30), so the game's processor is left to the game.
++        static G::BattleSnap snap;
++        static u32 s_turn = 0;
++        if (!on) snap = G::BattleSnap();
++        else if (++s_turn & 1) snap = G::ReadBattle(G::GameMemory, s_sceneAt);
++        static std::string s_was;
++        static int s_press = 0, s_backTo = -1;
++        static bool s_touching = false;
++        {
++            Lock lock(s_lock);
++            if (snap.in) s_battle.Step(snap, now);
++            else s_battle.Leave();
++        }
++        const std::string what = snap.in ? s_battle.Describe() : std::string();
++        if (what.substr(0, what.find(' ')) != s_was.substr(0, s_was.find(' ')) || (snap.in && s_was.empty())) Log("battle: " + (what.empty() ? std::string("over") : what));
++        s_was = what;
++
++        const bool shown = s_battle.Shown();
++        if (shown && !s_battleOn) { InputCaptureBegin(0, false, true); s_touching = true; s_press = 0; s_backTo = -1; }
++        if (!shown && s_battleOn) { InputCaptureEndLetGo(0); if (s_press > 0) ButtonsActionSet(0); s_press = 0; }
++        s_battleOn = shown;
++        if (!shown || snap.page == G::BattleSnap::Page::None) return snap.in;
++
++        // A finger on a button: the game's cursor goes there, then A.
++        u32 tx = 0, ty = 0;
++        const bool touching = CaptureRealTouch(tx, ty), tap = touching && !s_touching && UI::Record::HostTapsOnPicture();
++        s_touching = touching;
++        int at = -1;
++        if (tap && s_press == 0)
++        {
++            float x = 0.f, y = 0.f;
++            TouchToLayer(tx, ty, x, y);
++            Lock lock(s_lock);
++            at = s_battle.Tap((int)x, (int)y);
++        }
++        // R by itself, as the badge on the button says.
++        else if (s_press == 0 && snap.page == G::BattleSnap::Page::Moves && snap.mega && (CaptureRealPressed() & Key::R) && !(CaptureRealHeld() & Key::L)) at = 4;
++        if (at >= 0 && snap.cursorAt != 0)
++        {
++            Process::Write8(snap.cursorAt, (u8)at);
++            s_press = 9;
++            // Mega Evolution is a switch beside the moves: the cursor returns to the move it was on.
++            s_backTo = snap.page == G::BattleSnap::Page::Moves && at == 4 ? (snap.cursor < 4 ? snap.cursor : 0) : -1;
++        }
++        else if (s_press > 0)
++        {
++            s_press--;
++            ButtonsActionSet(s_press >= 3 && s_press <= 6 ? (u32)Key::A : 0u);
++            if (s_press == 0 && s_backTo >= 0) { Process::Write8(snap.cursorAt, (u8)s_backTo); s_backTo = -1; }
++        }
++        return snap.in;
++    }
++
 +    static void FrameWork(void)
 +    {
 +        const u64 now = osGetTime();
@@ -2175,8 +2678,11 @@ index 0000000..242624b
 +        in.hd = s_hooked && s_namesIn && s_library->Ready();
 +        in.toggle = !s_shown && settings.panelKey != 0 && (held & settings.panelKey) == settings.panelKey && (pressed & settings.panelKey) != 0;
 +        in.back = (pressed & Key::B) != 0;
++        const bool fighting = BattleFrame(in, now);
++        G::SceneWindows windows = s_ownWindows;
++        if (fighting) windows.push_back({ "DllBattle", s_battle.Bottom() });
 +        const G::Flow::Phase before = s_flow.Now();
-+        const G::Flow::Out out = s_flow.Step(in, s_ownWindows);
++        const G::Flow::Out out = s_flow.Step(in, windows);
 +        if (s_flow.Now() != before) Log(std::string("flow: ") + s_flow.Name());
 +
 +        if (out.close)
@@ -2257,10 +2763,10 @@ index 0000000..242624b
 +        const bool shown = s_menu->Shown();
 +        if (s_shown && !shown) InputCaptureEndLetGo(AllKeys);       // what is still held stays hidden from the game until let go
 +        s_shown = shown;
-+        s_layerOn = shown;
++        s_layerOn = shown || s_battle.Shown();
 +        SetWindow(out.window);
 +        // While nothing of the bottom screen shows, a tap on the picture must not press what lies there unseen.
-+        UI::Record::SetTouchBlock(!shown && out.window == G::Window::Off);
++        UI::Record::SetTouchBlock(!shown && !s_battleOn && out.window == G::Window::Off);
 +        if (!shown) CursorUpdate();
 +
 +        if (++s_logAge >= 240) { s_logAge = 0; WriteLog(false); }
@@ -2382,6 +2888,7 @@ index 0000000..242624b
 +        s_assets = new UI::GameAssets();
 +        s_menu = new G::Menu();
 +        s_menu->Setup(G::GameMemory, s_library, PictureSource());
++        s_battle.Setup(G::GameMemory, s_library);
 +        XMenuInstallStyles();
 +
 +        StartPanel(PanelMode::Off, s_game->offsets.gxDisplayTransfer.address, s_game->offsets.gxTextureCopy.address);
@@ -2417,10 +2924,10 @@ index 0000000..242624b
 +}
 diff --git a/plugin/Sources/Gen6Menu.cpp b/plugin/Sources/Gen6Menu.cpp
 new file mode 100644
-index 0000000..ae63eb4
+index 0000000..979f129
 --- /dev/null
 +++ b/plugin/Sources/Gen6Menu.cpp
-@@ -0,0 +1,1372 @@
+@@ -0,0 +1,1373 @@
 +#include "Gen6Menu.hpp"
 +
 +#include <algorithm>
@@ -2601,6 +3108,7 @@ index 0000000..ae63eb4
 +        m_waiting = false;
 +        Refresh();
 +        if (!back) m_x = 0;
++        if (!XMenuVisible(m_x)) m_x = XMenuMove(m_x, 0, 0, ~0u);        // early on the first buttons aren't there yet
 +        m_picker = m_counted = false;
 +        m_boxes.read = m_dex.read = false;
 +        Go(Page::X, now);
@@ -3971,6 +4479,19 @@ index eb4ce55..beb713c 100644
          for (int r = 0; r < BagStyledRows && v.top + r < (int)v.items.size() && !v.turning; r++) if (in(k.ix, ListY + r * RowStep, RowW, RowH)) return is(BagHit::Row, r);
          return hit;
      }
+diff --git a/plugin/Sources/Screens/BattleHud.cpp b/plugin/Sources/Screens/BattleHud.cpp
+index a93cfd6..01f8004 100644
+--- a/plugin/Sources/Screens/BattleHud.cpp
++++ b/plugin/Sources/Screens/BattleHud.cpp
+@@ -1081,7 +1081,7 @@ namespace Hud
+         // While the card slides they take no taps: "B Back" comes where "L Close" was, and the second tap of a
+         // double tap on Close left the page.
+         const bool still = card <= 0.f || card >= 1.f;
+-        Chip(canvas, ix + hdx, 598.f, T::Button::L, labels.info, ha * (1.f - card), still);
++        if (!labels.info.empty()) Chip(canvas, ix + hdx, 598.f, T::Button::L, labels.info, ha * (1.f - card), still);
+         Chip(canvas, bx + hdx, 598.f, T::Button::B, labels.back, ha * (1.f - card), still);
+         if (card > 0.f)
+         {
 diff --git a/plugin/Sources/Screens/BoxesGrid.cpp b/plugin/Sources/Screens/BoxesGrid.cpp
 index e1e510e..78a42fc 100644
 --- a/plugin/Sources/Screens/BoxesGrid.cpp
@@ -4432,10 +4953,10 @@ index deb4dfb..0ab2264 100644
  
 diff --git a/plugin/docs/ALPHA-SAPPHIRE.md b/plugin/docs/ALPHA-SAPPHIRE.md
 new file mode 100644
-index 0000000..702c07e
+index 0000000..068f215
 --- /dev/null
 +++ b/plugin/docs/ALPHA-SAPPHIRE.md
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,95 @@
 +# The Alpha Sapphire build
 +
 +`make SD_GEN6=1` builds `stars-sapphire.3gx`: Stars Deluxe's screens over **Pokemon Alpha Sapphire, cartridge version**
@@ -4443,7 +4964,8 @@ index 0000000..702c07e
 +the Ultra Sun build's, with small switches on `SD_GEN6` (`Includes/Target.hpp`); everything about the game itself is in
 +`Gen6*.cpp`. None of the Ultra Sun code is compiled in.
 +
-+**State (2026-12-31): not run on a device or an emulator yet.** What has been checked, and how, is under "Checks".
++**State (2026-12-31): the menus (0.1.0) run on an iPhone in the Stars app. The save fix and the battle buttons (0.2.0) have
++not run on a device yet.** What has been checked, and how, is under "Checks".
 +
 +## What it does
 +
@@ -4456,21 +4978,24 @@ index 0000000..702c07e
 +| Pokedex | the National list with seen / caught and types; A opens the game's own Pokedex |
 +| Trainer Card, Options, Save | the game's own, in a window of the bottom screen |
 +| PokeNav | closes the menu and shows the bottom screen until B |
-+| Battle, map, contests, everything else | the bottom screen in a window (corner or large). L + R turns it: off, corner, large |
++| Battle: FIGHT / BAG / POKEMON / RUN, the moves, Mega Evolution | HD buttons that show the game's own cursor; the game takes the D-pad, A and B itself. A tap or R (Mega) sets its cursor and presses A |
++| Battle: Bag, party, targets, questions, triple and rotation moves | the bottom screen in a window |
++| Map, contests, DexNav, everything else | the bottom screen in a window (corner or large). L + R turns it: off, corner, large |
 +
 +START in the party, Bag or Pokedex opens the game's own screen. Taps work on the HD screens in the app.
 +
-+**Not in HD: battles and the region map.** Their code and data are in modules the game loads from its RomFS
-+(`DllBattle.cro`, `DllTownmap.cro`, ...), not in `code.bin`; nobody working on this has seen them yet.
++**Not in HD: the region map, the Bag and party inside a battle, targets in double battles.** `DllBattle = panel` under
++`[scenes]` in the ini gives the battle its old window back.
 +
 +## How it talks to the game
 +
 +One hook: `0x3D69A4`, which the game runs once a frame while its X menu waits for a choice. That is the heartbeat the HD
 +menus live by, and the place (the game's own thread, everything at rest) where orders are carried out:
 +
-+- **Opening a screen.** The function asks its menu "was entry N picked?" through the import at `0x19C4C0`
-+  (`ldr pc, [pc, #-4]`, target word behind it). For one call that word points to our answer, so the game starts its own
-+  Bag, Pokedex, save... exactly as if the entry had been pressed. The entry's code is its number + 5.
++- **Opening a screen.** The way a player does it: the entry's number goes into the cursor of the game's own X menu (menu
++  `+0x82`) and A is pressed until the menu answers. Saving needs that: its event waits for the bottom screen's own sign
++  (bit 4 beside bit 9), which a choice made behind its back never gives. If A isn't taken in 48 frames, every entry but Save
++  falls back to answering "was entry N picked?" (the import at `0x19C4C0`) for one call.
 +- **Party and Bag.** Only through the game's own functions (table below), after everything has been read and checked again:
 +  the Pokemon still stands where it stood (its encryption constant), the item is there, it does something. An item leaves the
 +  Bag first; if a later step says no, it goes back.
@@ -4506,6 +5031,16 @@ index 0000000..702c07e
 +Files: text `a/0/7/1 + language`, species data `a/1/9/5`, moves `a/1/8/9`, box icons `a/0/9/1`, item icons `a/0/9/2`. They
 +are read from the running game; English names are checked against a few everybody knows before any is shown.
 +
++## The battle (offsets from DllBattle's base)
++
++`GameProc (vt 0xE55AC) +0x3C main -> +0x14 view (vt 0xE57BC) -> +0x190 screens`. Screens: `+0x78` mode (0 single, 1 double,
++2 triple, 3 rotation, 4 horde), `+0x7C` command buttons (vt 0xE5AEC), `+0x80` moves (vt 0xE5BEC, single layout); What is open besides
++them is not zero: a party list `+0xF8`, a party choice `+0x194`, the Bag `+0x1F0`, a question `+0x240`, a move to forget `+0x26C`
++(their parts follow each; a question's stay after its answer). Both button screens: layout -> `+4` -> byte `+5`
++shown, button manager `+0x24` asleep, cursor `+0x14`. Command: state `+0x120`, layout `+0x110`, buttons `+0x118`, cursor `+0x11C`,
++answer `+0xFC`. Moves: state `+0x104`, layout `+0xF4`, buttons `+0xFC`, cursor `+0x100`, answer `+0xE3`, Mega on `+0xE5`, who `+0xDA`.
++Parties: main `+0x42C + client * 0x1C`; a fighter's moves `+0x11C + 14 i` {u16 id, u8 pp, u8 most}, how many `+0x152`.
++
 +## Checks
 +
 +`make -C tests gen6` needs no game files: a made-up save and RomFS, the order logic step by step, 36,000 random keys and
@@ -4535,7 +5070,7 @@ index 0000000..0a0f721
 +Compatibility: Any
 +MemorySize: 10MiB
 diff --git a/plugin/tests/Makefile b/plugin/tests/Makefile
-index 0f080de..cb29345 100644
+index 0f080de..54cb359 100644
 --- a/plugin/tests/Makefile
 +++ b/plugin/tests/Makefile
 @@ -1394,3 +1394,22 @@ $(OUT)/save_report.inc: cut.py ../Sources/QuickSave.cpp
@@ -4546,7 +5081,7 @@ index 0f080de..cb29345 100644
 +# Pokemon Alpha Sapphire's build (SD_GEN6, docs/ALPHA-SAPPHIRE.md): `make -C tests gen6`. Not part of the Ultra Sun run:
 +# the shared screens are compiled with its switch, into objects of their own.
 +G6_SRCS := $(filter-out icon_service_stub.cpp lang_stub.cpp,$(sort $(UI_SRCS) $(SSTY_SRCS) $(BSTY_SRCS) $(PCSTY_SRCS) $(DSTY_SRCS) $(XSTY_SRCS) \
-+  $(addprefix ../Sources/,RomfsText.cpp PartyData.cpp Gen6Data.cpp Gen6Menu.cpp Gen6Lang.cpp)))
++  $(addprefix ../Sources/,RomfsText.cpp PartyData.cpp Gen6Data.cpp Gen6Menu.cpp Gen6Battle.cpp Gen6Lang.cpp Screens/BattleHud.cpp)))
 +G6_OBJS := $(patsubst ../Sources/%.cpp,$(OUT)/gen6/%.o,$(G6_SRCS))
 +$(OUT)/gen6/%.o: ../Sources/%.cpp $(wildcard ../Includes/*.hpp ../Includes/Screens/*.hpp ../Includes/UI/*.hpp)
 +	@mkdir -p $(dir $@)
@@ -4896,10 +5431,10 @@ index 0000000..570c7e5
 +}
 diff --git a/plugin/tests/gen6_menu_test.cpp b/plugin/tests/gen6_menu_test.cpp
 new file mode 100644
-index 0000000..dd254b9
+index 0000000..99c996d
 --- /dev/null
 +++ b/plugin/tests/gen6_menu_test.cpp
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,314 @@
 +// Alpha Sapphire's menus on the PC (Gen6Data.cpp, Gen6Menu.cpp) over a made-up save and RomFS (gen6_fixture.py): what they
 +// read, what they ask the game for, how the orders are carried out, and a long run of random keys and taps in all looks.
 +//
@@ -4910,6 +5445,7 @@ index 0000000..dd254b9
 +#include <fstream>
 +#include <iterator>
 +#include <map>
++#include "Gen6Battle.hpp"
 +#include "Gen6Menu.hpp"
 +#include "Screens/XMenuStyled.hpp"
 +#include "Settings.hpp"
@@ -5066,6 +5602,122 @@ index 0000000..dd254b9
 +    o = h.menu.Press(K::A, now);
 +    CHECK(o.kind == G::Order::Swap && o.a == 0 && o.b == 2 && o.idA == party[0].encryptionConstant && o.idB == party[2].encryptionConstant);
 +
++    // A new game: no Pokemon, no Pokedex yet. The cursor starts on a button that is there.
++    {
++        const G::Where at = G::Locate([&](u32 a2, void *d, u32 n) { return h.mem.Read(a2, d, n); });
++        u32 word = 0;
++        CHECK(at.ok && h.mem.Read(at.save + 0x16AB8 + 4, &word, 4));
++        const u32 early = word & ~3u;
++        for (auto &r : h.mem.rs) if (at.save + 0x16ABC >= r.at && at.save + 0x16ABC + 4 <= r.at + r.d.size()) memcpy(&r.d[at.save + 0x16ABC - r.at], &early, 4);
++        for (bool app : { true, false })
++        {
++            Host::App(app, app);
++            h.menu.Open(now, false);
++            CHECK(!XMenuVisible(XMenuFind("pokemon")) && !XMenuVisible(XMenuFind("pokedex")) && !XMenuVisible(XMenuFind("boxes")));
++            CHECK(h.menu.Describe() == "x menu bag" || h.menu.Describe() == "x menu trainer_passport");
++        }
++        for (auto &r : h.mem.rs) if (at.save + 0x16ABC >= r.at && at.save + 0x16ABC + 4 <= r.at + r.d.size()) memcpy(&r.d[at.save + 0x16ABC - r.at], &word, 4);
++        h.menu.Open(now, false);
++        CHECK(XMenuVisible(XMenuFind("pokemon")));
++    }
++
++    // The battle's buttons: a battle made of nothing but the words the page reads.
++    {
++        std::map<u32, u8> m;
++        const auto w8 = [&](u32 at, u32 v) { m[at] = (u8)v; };
++        const auto w32 = [&](u32 at, u32 v) { for (int i = 0; i < 4; i++) m[at + i] = (u8)(v >> (8 * i)); };
++        const auto zero = [&](u32 at, u32 n) { for (u32 i = 0; i < n; i++) m[at + i] = 0; };
++        const G::MemRead rd = [&](u32 at, void *d, u32 n) {
++            for (u32 i = 0; i < n; i++)
++            {
++                const auto it = m.find(at + i);
++                if (it == m.end()) return h.mem.Read(at, d, n);
++                ((u8 *)d)[i] = it->second;
++            }
++            return true;
++        };
++        const u32 base = 0x00A00000, scene = 0x08001000, main = 0x08010000, view = 0x08020000, scr = 0x08030000, cmd = 0x08040000, mov = 0x08041000, lay = 0x08042000,
++                  btn = 0x08043000, cur = 0x08044000, me = 0x08050000, foe = 0x08051000;
++        zero(scr, 0x288); zero(cmd, 0x130); zero(mov, 0x130); zero(main + 0x42C, 0x38);
++        w32(scene, base + G::Battle::VtMainProc); w32(scene + 0x3C, main); w32(main + 0x14, view); w8(main + 0x815, 0);
++        w32(view, base + G::Battle::VtView); w32(view + 0x190, scr); w32(scr, view); w32(scr + 0x7C, cmd); w32(scr + 0x80, mov);
++        w32(cmd, base + G::Battle::VtCommand); w32(mov, base + G::Battle::VtMoves);
++        w32(cmd + 0x110, lay); w32(cmd + 0x118, btn); w32(cmd + 0x11C, cur); w8(cmd + 0xFC, 7); w8(cmd + 0xD5, 1);
++        w32(mov + 0xF4, lay + 0x10); w32(mov + 0xFC, btn + 0x40); w32(mov + 0x100, cur + 0x40); w8(mov + 0xE3, 8);
++        zero(lay, 0x40); w32(lay + 4, lay + 0x20); w32(lay + 0x14, lay + 0x30); zero(btn, 0x80); zero(cur, 0x80);
++        const G::Where at = G::Locate([&](u32 a2, void *d, u32 n) { return h.mem.Read(a2, d, n); });
++        u32 mons[2] = {};
++        CHECK(h.mem.Read(at.party, mons, 8));
++        w32(main + 0x42C, me); w8(main + 0x42C + 0x18, 6); w32(main + 0x42C + 0x1C, foe); w8(main + 0x42C + 0x1C + 0x18, 1);
++        w32(me, mons[0]); w32(foe, mons[1]); zero(me + 0x116, 0x3E); w8(me + 0x152, 4);
++        const u16 ids[4] = { 57, 89, 58, 14 };      // Surf, Earthquake, Ice Beam, Swords Dance
++        for (int i = 0; i < 4; i++) { w8(me + 0x11C + 14 * i, ids[i]); w8(me + 0x11E + 14 * i, 10 - i); w8(me + 0x11F + 14 * i, 15); }
++        const auto show = [&](u32 app, u32 work, bool on) { w8(work + 5, on); (void)app; };
++        G::BattlePage page; page.Setup(rd, &h.text);
++        u64 t = 500000;
++        const auto step = [&] { t += 16; page.Step(G::ReadBattle(rd, scene), t); };
++        step();
++        CHECK(!page.Shown() && page.Bottom() == G::Window::Off);                                    // the opening
++        show(cmd, lay + 0x20, true); step();
++        CHECK(page.Shown() && page.Describe().compare(0, 7, "command") == 0 && page.Bottom() == G::Window::Off);
++        w8(btn + 0x24, 1); CHECK(G::ReadBattle(rd, scene).page == G::BattleSnap::Page::None); w8(btn + 0x24, 0);
++        for (int i = 0; i < 4; i++) { w8(cur + 0x14, i); step(); CHECK(page.Shown()); }
++        // Fingers land where the art is: every button gives the game's own number.
++        static const char *const what[4] = { "fight", "run", "pokemon", "bag" };
++        for (int c = 0; c < 4; c++) { int hits = 0; for (int y = 0; y < 240; y += 2) for (int x = 0; x < 400; x += 2) hits += page.Tap(x, y) == c; if (hits < 40) std::printf("%s %d\n", what[c], hits); CHECK(hits >= 40); }
++        const auto draws = [&] { Host::App(true, true); static int own = 0; std::vector<u8> px(400 * 240 * 3); const UI::Surface sf{ px.data(), 3, 1200, UI::PixelFormat::BGR8, 400, 240 }; const int slot = UI::Record::Begin(&own, page.Area(), 0); UI::Canvas cv(sf); if (slot >= 0) cv.SetRecord(slot); page.Draw(cv, t); const u32 used = slot >= 0 ? UI::Record::BlockForTest().slot[slot].used : 0; UI::Record::Hide(&own); return used; };
++        t += 2000; CHECK(draws() > 200);
++        // FIGHT: the page lingers for the press, then the moves.
++        w8(cur + 0x14, 0); step(); w8(cmd + 0xFC, 0); w8(cmd + 0x120, 1); step();
++        CHECK(page.Shown() && page.Tap(350, 100) == -1);
++        for (int i = 0; i < 20; i++) step();
++        CHECK(!page.Shown() && page.Bottom() == G::Window::Off);
++        show(cmd, lay + 0x20, false); show(mov, lay + 0x30, true); step();
++        G::BattleSnap s = G::ReadBattle(rd, scene);
++        CHECK(s.page == G::BattleSnap::Page::Moves && s.count == 4 && s.move[1].id == 89 && s.move[1].pp == 9 && s.move[1].max == 15 && s.mon == mons[0] && s.foe == mons[1] && !s.mega);
++        CHECK(page.Shown() && page.Describe().compare(0, 5, "moves") == 0);
++        for (int c = 0; c < 4; c++) { int hits = 0; for (int y = 0; y < 240; y += 2) for (int x = 0; x < 400; x += 2) hits += page.Tap(x, y) == c; CHECK(hits >= 40); }
++        t += 2000; CHECK(draws() > 200);
++        w8(mov + 0xD5, 1); w8(mov + 0xD6, 1); step(); CHECK(G::ReadBattle(rd, scene).mega);
++        { int hits = 0; for (int y = 0; y < 240; y += 2) for (int x = 0; x < 400; x += 2) hits += page.Tap(x, y) == 4; CHECK(hits >= 40); }
++        w8(mov + 0xE5, 1); w8(cur + 0x54, 4); step(); CHECK(G::ReadBattle(rd, scene).megaOn && page.Moving(t) && draws() > 200);
++        // A move is chosen: the turn, no window. In a double battle the target comes: the window.
++        w8(cur + 0x54, 1); step(); w8(mov + 0xE3, 1); w8(mov + 0x104, 1); for (int i = 0; i < 20; i++) step();
++        CHECK(!page.Shown() && page.Bottom() == G::Window::Off);
++        w8(mov + 0xE3, 8); w8(mov + 0x104, 0); w8(scr + 0x78, 1); step(); CHECK(page.Shown() && G::ReadBattle(rd, scene).foe == 0);
++        w8(mov + 0xE3, 1); w8(mov + 0x104, 1); step(); CHECK(page.Bottom() == G::Window::Corner); w8(scr + 0x78, 0);
++        show(mov, lay + 0x30, false); w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); show(cmd, lay + 0x20, true); step(); CHECK(page.Shown() && page.Bottom() == G::Window::Off);
++        // The Bag; and a party list that comes by itself after a faint; and a question.
++        w8(cmd + 0xFC, 1); w8(cmd + 0x120, 1); step(); CHECK(!page.Shown() && page.Bottom() == G::Window::Centred);
++        w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); step(); CHECK(page.Shown());
++        w8(cmd + 0xFC, 0); w8(cmd + 0x120, 1); for (int i = 0; i < 20; i++) step();
++        CHECK(page.Bottom() == G::Window::Off); w32(scr + 0x194, 0x08060000); w32(scr + 0x198, 0x08060000); step(); CHECK(page.Bottom() == G::Window::Centred); w32(scr + 0x194, 0);
++        step(); CHECK(page.Bottom() == G::Window::Centred); t += 700; step(); CHECK(page.Bottom() == G::Window::Off);     // a moment, then the turn plays
++        // The Bag, opened from the buttons: the window waits for it, however long, and goes after it.
++        w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); step(); w8(cmd + 0xFC, 1); w8(cmd + 0x120, 1); step(); t += 3000; step(); CHECK(page.Bottom() == G::Window::Centred);
++        w32(scr + 0x1F0, 0x08060000); w32(scr + 0x1F4, 0x08060000); step(); t += 9000; step(); CHECK(page.Bottom() == G::Window::Centred);
++        w32(scr + 0x1F0, 0); w32(scr + 0x1F4, 0); step(); t += 700; step(); CHECK(page.Bottom() == G::Window::Off);
++        w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); step(); CHECK(page.Bottom() == G::Window::Off); w8(cmd + 0xFC, 0); w8(cmd + 0x120, 1); for (int i = 0; i < 20; i++) step();
++        w32(scr + 0x240, 0x08061000); w32(scr + 0x244, 0x08061000); step(); CHECK(page.Bottom() == G::Window::Centred);
++        // Answered: the question's screen stays in memory, the window doesn't stay with it.
++        w32(scr + 0x240, 0); step(); t += 700; step(); CHECK(page.Bottom() == G::Window::Off && !G::ReadBattle(rd, scene).prompt);
++        // A move to forget.
++        w32(scr + 0x26C, 0x08061000); w32(scr + 0x270, 0x08061000); step(); CHECK(page.Bottom() == G::Window::Centred); w32(scr + 0x26C, 0); w32(scr + 0x270, 0); t += 700; step(); step();
++        CHECK(page.Bottom() == G::Window::Off);
++        // Anything out of place: nothing of ours.
++        w32(view, base + 4); step(); CHECK(!page.Shown() && !G::ReadBattle(rd, scene).in); w32(view, base + G::Battle::VtView);
++        CHECK(!G::ReadBattle(rd, 0).in && !G::ReadBattle(rd, 0x09000000).in);
++        std::mt19937 rng(5);
++        for (int i = 0; i < 20000; i++)
++        {
++            auto it = m.lower_bound(scr + (u32)(rng() % 0x24000)); if (it == m.end()) it = m.begin();
++            const u8 was2 = it->second; it->second = (u8)rng(); step(); if (rng() % 8 == 0) draws(); page.Tap((int)(rng() % 400), (int)(rng() % 240)); it->second = was2;
++        }
++        // Types: a few everybody knows.
++        const auto eff = [](u8 a2, u8 b, u8 c) { const u8 ty[2] = { b, c }; return G::EffectOn(a2, ty); };
++        CHECK(eff(10, 9, 9) == 2 && eff(12, 4, 10) == 0 && eff(0, 0, 0) == 1 && eff(9, 10, 5) == 3 && eff(14, 15, 2) == 2 && eff(15, 17, 17) == 0 && eff(1, 0, 2) == 1 && eff(7, 16, 16) == 3 && eff(10, 255, 255) == 1);
++    }
++
 +    // Anything pressed, anywhere, in every look.
 +    for (unsigned seed = 1; seed <= 6; seed++)
 +    {
@@ -5099,7 +5751,7 @@ index 0000000..dd254b9
 +}
 diff --git a/tools/package-sapphire.py b/tools/package-sapphire.py
 new file mode 100755
-index 0000000..f795351
+index 0000000..32d7170
 --- /dev/null
 +++ b/tools/package-sapphire.py
 @@ -0,0 +1,74 @@
@@ -5128,7 +5780,7 @@ index 0000000..f795351
 +    if len(sys.argv) < 3:
 +        raise SystemExit(__doc__)
 +    plugin, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-+    version = sys.argv[3] if len(sys.argv) > 3 else "0.1.0"
++    version = sys.argv[3] if len(sys.argv) > 3 else "0.2.0"
 +    code = plugin.read_bytes()
 +    if code[:4] != b"3GX$" or len(code) < 100_000:
 +        raise SystemExit("package-sapphire: %s is not a 3GX plugin" % plugin)
