@@ -10,10 +10,10 @@ index 1662a67..eb6f717 100644
  
 diff --git a/plugin/Includes/Gen6.hpp b/plugin/Includes/Gen6.hpp
 new file mode 100644
-index 0000000..e0a3e9e
+index 0000000..002167a
 --- /dev/null
 +++ b/plugin/Includes/Gen6.hpp
-@@ -0,0 +1,277 @@
+@@ -0,0 +1,282 @@
 +#pragma once
 +
 +// Pokemon Alpha Sapphire (cartridge version, title 000400000011C500): where the game keeps what the HD menus show,
@@ -60,6 +60,11 @@ index 0000000..e0a3e9e
 +        // The game's own functions the menus call, on the game's thread (Gen6Main.cpp).
 +        static const u32 MenuSelect = 0x3D69A4;     // the open X menu, once a frame: starts the picked entry's app
 +        static const u32 MenuAsk = 0x19C4C0;        // the import it asks "was entry N picked?" (ldr pc, [pc, #-4]; target)
++        // The field (GameManager +0x48): its X menu object, and 1 while the save screen stands in its place.
++        static const u32 ManagerField = 0x48, FieldMenuObject = 0x174, FieldSaving = 0x17C;
++        // The X menu's one picture on the top screen, the gray bar with the arrow down: menu +0x74 -> +4, there a byte at +5
++        // (drawn or not) and the screen it is for at +0xB4 (0 top). The menu's class table ends in 0x07C.
++        static const u32 MenuArrow = 0x74, LayoutDrawn = 0x05, LayoutScreen = 0xB4, MenuTableEnd = 0x07C;
 +        static const u32 MenuCursor = 0x82;         // the X menu's bottom screen: the entry A picks (a byte, 0 to 5)
 +        static const u32 PartySwap = 0x3B6044;      // PokeParty: (party, a, b)
 +        static const u32 GetHeldItem = 0x4D2E90;    // CoreParam: (mon)
@@ -293,15 +298,16 @@ index 0000000..e0a3e9e
 +}
 diff --git a/plugin/Includes/Gen6Battle.hpp b/plugin/Includes/Gen6Battle.hpp
 new file mode 100644
-index 0000000..faeb938
+index 0000000..e862bf7
 --- /dev/null
 +++ b/plugin/Includes/Gen6Battle.hpp
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,86 @@
 +#pragma once
 +
 +// The HD battle buttons over Alpha Sapphire's own battle (docs/ALPHA-SAPPHIRE.md): FIGHT / BAG / POKEMON / RUN and the
 +// moves, drawn with the Ultra Sun build's battle art. The game keeps doing everything: its bottom screen's buttons take
-+// the D-pad, A and B as ever, and this shows what is on them and which one is chosen. Anything it doesn't know (Bag,
++// A and B as ever, and this shows what is on them and which one is chosen; only where a direction leads is ours, to fit
++// what is drawn (Directions). Anything it doesn't know (Bag,
 +// party, targets, questions) is the game's own screen in the window. Pure code: tests/ plays it on made-up memory.
 +
 +#include <string>
@@ -330,9 +336,10 @@ index 0000000..faeb938
 +        u8 mode = 0;                // 0 single; 1 double, 2 triple, 3 rotation, 4 horde
 +        bool prompt = false;        // the Bag, a party list or a question is up
 +        u8 commandResult = 7, moveResult = 8;       // what was chosen last on each (7 / 8: nothing yet)
-+        u8 cursor = 0;              // the game's: command 0 fight, 1 run, 2 Pokemon, 3 Bag; moves 0-3, 4 Mega, 5 back, 6 info
++        u8 cursor = 0;              // the game's: command 0 fight, 1 Bag, 2 Pokemon, 3 run; moves 0-3, 4 Mega, 5 back, 6 info
 +        u32 cursorAt = 0;           // where that byte is
-+        bool back = false, runOff = false;      // the second of two: RUN is BACK; RUN isn't there
++        u32 ways = 0;               // the game's note of where each direction leads from each place: 4 bytes a place
++        bool back = false, bagOff = false;      // the second of two: RUN is BACK; no Bag in this battle
 +        bool mega = false, megaOn = false;
 +        u8 count = 0;
 +        struct { u16 id = 0; u8 pp = 0, max = 0; } move[4];
@@ -340,6 +347,11 @@ index 0000000..faeb938
 +    };
 +    // `scene`: the running GameProc (its class table belongs to DllBattle).
 +    BattleSnap ReadBattle(const MemRead &read, u32 scene);
++
++    // Where up, down, left and right lead on the page that is up, to fit the art: POKEMON above FIGHT above BAG, RUN at their
++    // lower left; the moves one under the other, Mega Evolution left of them. Returns how many bytes of `out` count.
++    // A place that leads to itself: nothing happens. `move`: the one the cursor was on last.
++    int Directions(const BattleSnap &snap, u8 move, u8 out[28]);
 +
 +    // How a move of this type does against these two: 0 nothing, 1 normal, 2 more, 3 less.
 +    u8 EffectOn(u8 move, const u8 types[2]);
@@ -378,10 +390,10 @@ index 0000000..faeb938
 +}
 diff --git a/plugin/Includes/Gen6Flow.hpp b/plugin/Includes/Gen6Flow.hpp
 new file mode 100644
-index 0000000..d162e65
+index 0000000..45a0e0f
 --- /dev/null
 +++ b/plugin/Includes/Gen6Flow.hpp
-@@ -0,0 +1,174 @@
+@@ -0,0 +1,183 @@
 +#pragma once
 +
 +// Which of the three shows on Alpha Sapphire's top screen: the HD menus, the game's bottom screen in a window, or just
@@ -449,6 +461,8 @@ index 0000000..d162e65
 +            bool hd = true;             // the HD menus can be used (the right game, the names loaded)
 +            bool toggle = false;        // the player's key for the window (L + R)
 +            bool back = false;          // B
++            bool saving = false;        // the save screen itself is up (the field's flag for it)
++            bool menuThere = true;      // the field's own bottom screen exists (its X menu, the PokeNav)
 +            std::string scene;
 +        };
 +        struct Out
@@ -457,7 +471,7 @@ index 0000000..d162e65
 +            bool close = false;                 // take them down
 +            Window window = Window::Off;
 +        };
-+        static const int Steady = 2, Quiet = 12, LaunchPatience = 150;
++        static const int Steady = 2, Quiet = 12, LaunchPatience = 150, Strange = 180;
 +
 +        Out Step(const In &in, const SceneWindows &own)
 +        {
@@ -513,9 +527,16 @@ index 0000000..d162e65
 +            }
 +            m_scene = in.scene;
 +            Window w = WindowFor(in.scene, own);
++            if (m_phase != Phase::Launch && m_phase != Phase::Away) m_strange = 0;
 +            if (m_phase == Phase::Menu) w = Window::Off;
-+            else if (m_phase == Phase::Launch || m_phase == Phase::Native) w = Window::Centred;
-+            else if (m_phase == Phase::Away && in.scene == "DllField") w = Window::Centred;      // saving
++            else if (m_phase == Phase::Native) w = Window::Centred;
++            else if ((m_phase == Phase::Launch || m_phase == Phase::Away) && in.scene == "DllField")
++            {
++                // Saving, for as long as its screen is there: not while the X menu leaves or comes back around it. Something
++                // unknown in the field's place, for longer than any of them takes to load: show that too.
++                m_strange = in.saving || in.menuThere ? 0 : m_strange + 1;
++                w = in.saving || m_strange > Strange ? Window::Centred : Window::Off;
++            }
 +            else if (m_phase == Phase::Field && m_nav) w = Window::Centred;
 +            if (w != m_base) { m_own = false; m_base = w; }
 +            bool put = false;       // B or the key took the PokeNav's window away: not a turn of the key as well
@@ -549,7 +570,7 @@ index 0000000..d162e65
 +
 +    private:
 +        Phase m_phase = Phase::Field;
-+        int m_steady = 0, m_quiet = 100, m_wait = 0, m_navShown = 0, m_away = 0, m_since = 1000;
++        int m_steady = 0, m_quiet = 100, m_wait = 0, m_navShown = 0, m_away = 0, m_since = 1000, m_strange = 0;
 +        bool m_own = false, m_nav = false, m_event = false, m_left = false;
 +        Window m_window = Window::Off, m_base = Window::Off;
 +        std::string m_scene;
@@ -833,7 +854,7 @@ index 0000000..e468267
 +    static const int BagTabFirst = SD_GEN6 ? 1 : 0;
 +}
 diff --git a/plugin/Makefile b/plugin/Makefile
-index 2fd9395..d6061a9 100644
+index 2fd9395..a23ea2e 100644
 --- a/plugin/Makefile
 +++ b/plugin/Makefile
 @@ -14,10 +14,19 @@ CTRPFLIB ?= $(DEVKITPRO)/libctrpf
@@ -846,7 +867,7 @@ index 2fd9395..d6061a9 100644
 +ifeq ($(SD_GEN6),1)
 +PLGNAME  := stars-sapphire
 +BUILD    := Build-sapphire
-+SAPPHIRE_VERSION ?= 0.2.0
++SAPPHIRE_VERSION ?= 0.2.1
 +else
  PLGNAME  := usum-onescreen
 +BUILD    := Build
@@ -953,10 +974,10 @@ index 8acf604..9a34859 100644
      {
 diff --git a/plugin/Sources/Gen6Battle.cpp b/plugin/Sources/Gen6Battle.cpp
 new file mode 100644
-index 0000000..8a55258
+index 0000000..2be2ca3
 --- /dev/null
 +++ b/plugin/Sources/Gen6Battle.cpp
-@@ -0,0 +1,303 @@
+@@ -0,0 +1,335 @@
 +// The HD battle buttons over Alpha Sapphire's own battle (Gen6Battle.hpp).
 +
 +#include "Gen6Battle.hpp"
@@ -1014,6 +1035,36 @@ index 0000000..8a55258
 +               && read(Get32(app + buttons) + 0x24, &off, 1) && off == 0;
 +    }
 +
++    // The game's cursor keeps a list of its own beside its table of directions, for "back to where I came from". It asks that
++    // one first; 0xFF there means the table's word counts.
++    static u32 Ways(const MemRead &read, u32 cursor, u32 places)
++    {
++        u32 list = 0, count = 0;
++        return Word(read, cursor + 0xC, list) && list != 0 && Word(read, cursor + 0x10, count) && count == places ? list : 0;
++    }
++
++    int Directions(const BattleSnap &snap, u8 move, u8 out[28])
++    {
++        if (snap.page == Page::Command)
++        {
++            enum : u8 { Fight, Bag, Mon, Run };
++            static const u8 ways[16] = { Mon, Bag, Run, Fight,      Fight, Run, Run, Bag,       Mon, Fight, Run, Mon,       Fight, Run, Run, Bag };
++            for (int i = 0; i < 16; i++) out[i] = ways[i];
++            if (snap.bagOff) { out[1] = Run; out[4 * Run + 3] = Fight; }
++            return 16;
++        }
++        if (snap.page != Page::Moves || snap.count < 1 || snap.count > 4) return 0;
++        const u8 n = snap.count, last = move < n ? move : 0;
++        for (u8 i = 0; i < 7; i++)
++        {
++            u8 *const o = out + 4 * i;
++            if (i < n) { o[0] = (u8)((i + n - 1) % n); o[1] = (u8)((i + 1) % n); o[2] = snap.mega ? 4 : i; o[3] = i; }
++            else if (i == 4) { o[0] = o[1] = o[2] = i; o[3] = last; }
++            else { o[0] = (u8)(n - 1); o[1] = 0; o[2] = snap.mega ? 4 : last; o[3] = last; }
++        }
++        return 28;
++    }
++
 +    BattleSnap ReadBattle(const MemRead &read, u32 scene)
 +    {
 +        namespace B = Battle;
@@ -1047,12 +1098,13 @@ index 0000000..8a55258
 +        if (command != 0 && read(command, app, 0x12C) && Get32(app) == base + B::VtCommand)
 +        {
 +            s.commandResult = app[0xFC];
-+            s.back = app[0xD6] != 0;
-+            s.runOff = app[0xD5] == 0;
++            s.back = app[0xD7] != 0;
++            s.bagOff = app[0xD5] == 0;
 +            if (Waits(read, app, 0x120, 0x110, 0x118) && (cursor = Get32(app + 0x11C)) != 0 && read(cursor + 0x14, &s.cursor, 1) && s.cursor < 4)
 +            {
 +                s.page = Page::Command;
 +                s.cursorAt = cursor + 0x14;
++                s.ways = Ways(read, cursor, 4);
 +            }
 +        }
 +        if (moves != 0 && Word(read, moves, table) && table == base + B::VtMoves && read(moves, app, 0x10C))
@@ -1084,6 +1136,7 @@ index 0000000..8a55258
 +                    s.page = Page::Moves;
 +                    s.cursor = at;
 +                    s.cursorAt = cursor + 0x14;
++                    s.ways = Ways(read, cursor, 7);
 +                }
 +            }
 +        }
@@ -1095,8 +1148,8 @@ index 0000000..8a55258
 +    static const u64 Between = 600;     // from one question to the next
 +    static const u64 Linger = 180;      // a page goes this long after its choice (the art's press)
 +
-+    // The command buttons in the art's order (FIGHT, BAG, POKEMON, RUN) and back: the same table both ways.
-+    static int Command(int i) { static const int to[4] = { 0, 3, 2, 1 }; return i >= 0 && i < 4 ? to[i] : -1; }
++    // The command buttons: the art's order is the game's (FIGHT, BAG, POKEMON, RUN).
++    static int Command(int i) { return i >= 0 && i < 4 ? i : -1; }
 +
 +    void BattlePage::Leave(void)
 +    {
@@ -1167,7 +1220,7 @@ index 0000000..8a55258
 +                if (!same) { Fill(); m_version++; }
 +                if (snap.cursor != was.cursor) { m_from = was.cursor; m_cursorAt = now; m_version++; }
 +                if (snap.megaOn != was.megaOn) { m_megaAt = now; m_version++; }
-+                if (snap.back != was.back || snap.runOff != was.runOff || snap.mega != was.mega) m_version++;
++                if (snap.back != was.back || snap.bagOff != was.bagOff || snap.mega != was.mega) m_version++;
 +            }
 +            return;
 +        }
@@ -1177,7 +1230,7 @@ index 0000000..8a55258
 +        {
 +            m_goneAt = now;
 +            const u8 chose = m_page == Page::Command ? snap.commandResult : snap.moveResult;
-+            if (m_page == Page::Command) m_window = !(chose == 0 || chose == 4 || chose == 5);     // the moves, the end, the one before
++            if (m_page == Page::Command) m_window = !(chose <= 2);      // 0 the moves, 1 the end, 2 the one before
 +            else m_window = !(chose == 0 || (chose == 1 && snap.mode == 0));                        // back, or the turn
 +            if (m_page == Page::Command && chose == 0) m_fightAt = now;
 +            m_snap.cursor = was.cursor;
@@ -1217,7 +1270,7 @@ index 0000000..8a55258
 +        {
 +            Hud::CommandLabels labels = Hud::CommandTr();
 +            if (m_snap.back) labels.label[3] = TR("battle.cmd.back", "BACK", "Battle command button in place of RUN for the second Pokemon, caps. Max 8");
-+            labels.off[3] = m_snap.runOff;
++            labels.off[1] = m_snap.bagOff;
 +            c.from = Command(m_from);
 +            Hud::DrawCommands(canvas, labels, Hud::Look::D, Command(m_snap.cursor), c);
 +        }
@@ -2152,10 +2205,10 @@ index 0000000..bf93249
 +}
 diff --git a/plugin/Sources/Gen6Main.cpp b/plugin/Sources/Gen6Main.cpp
 new file mode 100644
-index 0000000..8febf66
+index 0000000..bc6fe5f
 --- /dev/null
 +++ b/plugin/Sources/Gen6Main.cpp
-@@ -0,0 +1,766 @@
+@@ -0,0 +1,834 @@
 +// Stars Deluxe's screens over Pokemon Alpha Sapphire: the plugin's start, its frame and its one hook into the game's X
 +// menu (docs/ALPHA-SAPPHIRE.md). Built instead of main.cpp with `make SD_GEN6=1`.
 +//
@@ -2319,11 +2372,24 @@ index 0000000..8febf66
 +        Finish(ok, why.c_str());
 +    }
 +
++    // The game's hint to look at the lower screen, over the bottom of the picture while its X menu is up. Every step of the
++    // way is checked; a picture for the bottom screen is never touched.
++    static void HideArrow(u32 menu)
++    {
++        u32 table = 0, layout = 0, work = 0, screen = 1;
++        u8 drawn = 0;
++        if (G::GameMemory(menu, &table, 4) && (table & 0xFFF) == G::Addr::MenuTableEnd && G::GameMemory(menu + G::Addr::MenuArrow, &layout, 4) && layout != 0
++            && G::GameMemory(layout + 4, &work, 4) && work != 0 && G::GameMemory(work + G::Addr::LayoutScreen, &screen, 4) && screen == 0
++            && G::GameMemory(work + G::Addr::LayoutDrawn, &drawn, 1) && drawn == 1)
++            *(volatile u8 *)(work + G::Addr::LayoutDrawn) = 0;
++    }
++
 +    static u32 MenuHook(u32 menu, u32 manager)
 +    {
 +        HookContext &hook = HookContext::GetCurrent();      // before anything of the game's runs
 +        if (menu == 0) return hook.OriginalFunction<u32>(menu, manager);
 +        s_beats.store(s_beats.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
++        HideArrow(menu);
 +        const u32 now = (u32)osGetTime();
 +        s_run = now - s_runTick < 500 ? s_run + 1 : 1;
 +        s_runTick = now;
@@ -2584,7 +2650,7 @@ index 0000000..8febf66
 +    }
 +
 +    // The battle's buttons: what the game's bottom screen shows, drawn over the picture. The keys stay the game's; only
-+    // the finger is ours while they are up. True while the battle is one we know.
++    // the finger and where a direction leads are ours while they are up. True while the battle is one we know.
 +    static bool BattleFrame(const G::Flow::In &in, u64 now)
 +    {
 +        const bool own = std::any_of(s_ownWindows.begin(), s_ownWindows.end(), [](const G::SceneWindows::value_type &w) { return w.first == "DllBattle"; });
@@ -2592,8 +2658,9 @@ index 0000000..8febf66
 +        // Every other frame (the battle itself runs at 30), so the game's processor is left to the game.
 +        static G::BattleSnap snap;
 +        static u32 s_turn = 0;
++        const bool fresh = on && (++s_turn & 1);
 +        if (!on) snap = G::BattleSnap();
-+        else if (++s_turn & 1) snap = G::ReadBattle(G::GameMemory, s_sceneAt);
++        else if (fresh) snap = G::ReadBattle(G::GameMemory, s_sceneAt);
 +        static std::string s_was;
 +        static int s_press = 0, s_backTo = -1;
 +        static bool s_touching = false;
@@ -2606,11 +2673,47 @@ index 0000000..8febf66
 +        if (what.substr(0, what.find(' ')) != s_was.substr(0, s_was.find(' ')) || (snap.in && s_was.empty())) Log("battle: " + (what.empty() ? std::string("over") : what));
 +        s_was = what;
 +
++        // The directions are taken from the game and handed on one at a time: of a stick held askew only one counts, and right
++        // from FIGHT, which the game would always send to POKEMON, leads nowhere on the picture.
++        static const u32 Pad = (u32)Key::DPadUp | (u32)Key::DPadDown | (u32)Key::DPadLeft | (u32)Key::DPadRight;
++        static u32 s_way = 0, s_sent = 0, s_early = 0;
++        static u8 s_move = 0;
++        const auto send = [](u32 keys) { if (keys != s_sent) { ButtonsActionSet(keys); s_sent = keys; } };
 +        const bool shown = s_battle.Shown();
-+        if (shown && !s_battleOn) { InputCaptureBegin(0, false, true); s_touching = true; s_press = 0; s_backTo = -1; }
-+        if (!shown && s_battleOn) { InputCaptureEndLetGo(0); if (s_press > 0) ButtonsActionSet(0); s_press = 0; }
++        if (shown && !s_battleOn) { InputCaptureBegin(Pad, true, true); s_touching = true; s_press = 0; s_backTo = -1; s_way = 0; s_move = 0; }
++        if (!shown && s_battleOn) { InputCaptureEndLetGo(0); s_press = 0; s_backTo = -1; }
 +        s_battleOn = shown;
-+        if (!shown || snap.page == G::BattleSnap::Page::None) return snap.in;
++        if (!shown || snap.page == G::BattleSnap::Page::None)
++        {
++            send(0);
++            s_way = 0;
++            s_early = 15;
++            if (s_press > 2) s_press = 2;
++            return snap.in;
++        }
++        const bool moves = snap.page == G::BattleSnap::Page::Moves;
++        if (moves && snap.cursor < 4) s_move = snap.cursor;
++
++        // Where they lead: written into the game's own list, right after it was found to be there.
++        if (fresh && snap.ways != 0)
++        {
++            u8 want[28], have[28];
++            const u32 n = (u32)G::Directions(snap, s_move, want);
++            if (n != 0 && G::GameMemory(snap.ways, have, n) && std::memcmp(want, have, n) != 0 && Process::CheckAddress(snap.ways, MEMPERM_WRITE))
++                std::memcpy((void *)snap.ways, want, n);
++        }
++        const u32 real = CaptureRealHeld();
++        u32 ways = 0;
++        if (real & ((u32)Key::DPadUp | (u32)Key::CPadUp)) ways |= Key::DPadUp;
++        if (real & ((u32)Key::DPadDown | (u32)Key::CPadDown)) ways |= Key::DPadDown;
++        if (real & ((u32)Key::DPadLeft | (u32)Key::CPadLeft)) ways |= Key::DPadLeft;
++        if (real & ((u32)Key::DPadRight | (u32)Key::CPadRight)) ways |= Key::DPadRight;
++        // Held since before the page came: a quarter of a second to let go, then it counts like any other.
++        if (ways == 0) s_early = 0;
++        else if (s_early > 0) { s_early--; ways = 0; }
++        if ((ways & s_way) == 0)
++            s_way = ways & Key::DPadUp ? (u32)Key::DPadUp : ways & Key::DPadDown ? (u32)Key::DPadDown : ways & Key::DPadLeft ? (u32)Key::DPadLeft : ways;
++        if (!moves && snap.cursor == 0 && s_way == (u32)Key::DPadRight) s_way = 0;
 +
 +        // A finger on a button: the game's cursor goes there, then A.
 +        u32 tx = 0, ty = 0;
@@ -2625,20 +2728,26 @@ index 0000000..8febf66
 +            at = s_battle.Tap((int)x, (int)y);
 +        }
 +        // R by itself, as the badge on the button says.
-+        else if (s_press == 0 && snap.page == G::BattleSnap::Page::Moves && snap.mega && (CaptureRealPressed() & Key::R) && !(CaptureRealHeld() & Key::L)) at = 4;
++        else if (s_press == 0 && moves && snap.mega && (CaptureRealPressed() & Key::R) && !(real & Key::L)) at = 4;
 +        if (at >= 0 && snap.cursorAt != 0)
 +        {
++            send(0);
 +            Process::Write8(snap.cursorAt, (u8)at);
 +            s_press = 9;
 +            // Mega Evolution is a switch beside the moves: the cursor returns to the move it was on.
-+            s_backTo = snap.page == G::BattleSnap::Page::Moves && at == 4 ? (snap.cursor < 4 ? snap.cursor : 0) : -1;
++            s_backTo = moves && at == 4 ? s_move : -1;
 +        }
 +        else if (s_press > 0)
 +        {
 +            s_press--;
-+            ButtonsActionSet(s_press >= 3 && s_press <= 6 ? (u32)Key::A : 0u);
-+            if (s_press == 0 && s_backTo >= 0) { Process::Write8(snap.cursorAt, (u8)s_backTo); s_backTo = -1; }
++            send(s_press >= 3 && s_press <= 6 ? (u32)Key::A : 0u);
++            if (s_press == 0 && s_backTo >= 0)
++            {
++                if (moves) Process::Write8(snap.cursorAt, (u8)s_backTo);
++                s_backTo = -1;
++            }
 +        }
++        else send(s_way);
 +        return snap.in;
 +    }
 +
@@ -2678,6 +2787,18 @@ index 0000000..8febf66
 +        in.hd = s_hooked && s_namesIn && s_library->Ready();
 +        in.toggle = !s_shown && settings.panelKey != 0 && (held & settings.panelKey) == settings.panelKey && (pressed & settings.panelKey) != 0;
 +        in.back = (pressed & Key::B) != 0;
++        in.saving = false;
++        in.menuThere = true;
++        if (in.scene == "DllField")
++        {
++            u32 manager = 0, field = 0, saving = 0, menu = 1;
++            if (Process::Read32(G::Addr::GameManager, manager) && manager != 0 && Process::Read32(manager + G::Addr::ManagerField, field) && field != 0
++                && Process::Read32(field + G::Addr::FieldSaving, saving) && Process::Read32(field + G::Addr::FieldMenuObject, menu))
++            {
++                in.saving = saving == 1;
++                in.menuThere = menu != 0;
++            }
++        }
 +        const bool fighting = BattleFrame(in, now);
 +        G::SceneWindows windows = s_ownWindows;
 +        if (fighting) windows.push_back({ "DllBattle", s_battle.Bottom() });
@@ -4953,10 +5074,10 @@ index deb4dfb..0ab2264 100644
  
 diff --git a/plugin/docs/ALPHA-SAPPHIRE.md b/plugin/docs/ALPHA-SAPPHIRE.md
 new file mode 100644
-index 0000000..068f215
+index 0000000..e1cf106
 --- /dev/null
 +++ b/plugin/docs/ALPHA-SAPPHIRE.md
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,108 @@
 +# The Alpha Sapphire build
 +
 +`make SD_GEN6=1` builds `stars-sapphire.3gx`: Stars Deluxe's screens over **Pokemon Alpha Sapphire, cartridge version**
@@ -4964,8 +5085,9 @@ index 0000000..068f215
 +the Ultra Sun build's, with small switches on `SD_GEN6` (`Includes/Target.hpp`); everything about the game itself is in
 +`Gen6*.cpp`. None of the Ultra Sun code is compiled in.
 +
-+**State (2026-12-31): the menus (0.1.0) run on an iPhone in the Stars app. The save fix and the battle buttons (0.2.0) have
-+not run on a device yet.** What has been checked, and how, is under "Checks".
++**State (2026-12-31): 0.2.0 runs on an iPhone in the Stars app: menus, saving, battle buttons. 0.2.1 (BAG and RUN the right
++way round, directions that fit the picture, no arrow bar, no window around a save) has not run on a device yet.** What has
++been checked, and how, is under "Checks".
 +
 +## What it does
 +
@@ -5003,6 +5125,12 @@ index 0000000..068f215
 +The X menu's event object (`GameData +0x1E4 -> +0x18`) is set from the press of X until the field has control again.
 +`Gen6Flow.hpp` decides from both signs what shows. If the game ever ignores an order, its own X menu appears in the window.
 +
++**The arrow bar.** The X menu's object has four pictures; the one at `+0x74` is for the top screen and holds only the gray bar
++with the arrow down. Its "drawn" byte (`+0x74 -> +4`, there `+5`) is cleared on the game's thread while the menu waits.
++
++**Saving.** GameManager `+0x48` is the field; its `+0x17C` is 1 exactly while the save screen stands in the X menu's place
++(`+0x174`, 0 meanwhile). Only then does the window show.
++
 +If a single checked word of the game's code differs (a game update moves it), nothing is hooked: the plugin only shows the
 +bottom screen.
 +
@@ -5039,6 +5167,12 @@ index 0000000..068f215
 +(their parts follow each; a question's stay after its answer). Both button screens: layout -> `+4` -> byte `+5`
 +shown, button manager `+0x24` asleep, cursor `+0x14`. Command: state `+0x120`, layout `+0x110`, buttons `+0x118`, cursor `+0x11C`,
 +answer `+0xFC`. Moves: state `+0x104`, layout `+0xF4`, buttons `+0xFC`, cursor `+0x100`, answer `+0xE3`, Mega on `+0xE5`, who `+0xDA`.
++Command cursor: 0 FIGHT, 1 BAG, 2 POKEMON, 3 RUN; answers 0 fight, 1 run, 2 back, 3 Pokemon, 4 / 5 Bag; `+0xD5` 0: no Bag,
++`+0xD7`: RUN is BACK. Moves cursor: 0-3, 4 Mega, 5 back, 6 info.
++A cursor (app::tool): table of directions `+8` {u32 id; u8 up, down, left, right}, its own list `+0xC` of the same four bytes a
++place, asked first (0xFF: the table counts), places `+0x10`, place `+0x14`. The plugin fills that list to fit the art, so the
++game's own sounds and repeats stay. Right from FIGHT is the one thing it can't say there (the game sends it to POKEMON in code),
++so directions go through the plugin while the buttons are up.
 +Parties: main `+0x42C + client * 0x1C`; a fighter's moves `+0x11C + 14 i` {u16 id, u8 pp, u8 most}, how many `+0x152`.
 +
 +## Checks
@@ -5268,10 +5402,10 @@ index 0000000..2893101
 +    os.makedirs(sys.argv[1],exist_ok=True); open(os.path.join(sys.argv[1],'gen6.romfs'),'wb').write(build()); open(os.path.join(sys.argv[1],'gen6.img'),'wb').write(memory())
 diff --git a/plugin/tests/gen6_flow_test.cpp b/plugin/tests/gen6_flow_test.cpp
 new file mode 100644
-index 0000000..570c7e5
+index 0000000..4df5f0c
 --- /dev/null
 +++ b/plugin/tests/gen6_flow_test.cpp
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,192 @@
 +// Which of the three shows on the top screen in Alpha Sapphire (Gen6Flow.hpp): whole sessions, frame by frame.
 +#include <cstdio>
 +#include <random>
@@ -5329,7 +5463,7 @@ index 0000000..570c7e5
 +            g.in.event = sign != 0;
 +            g.flow.Launched();
 +            g.Run(3);
-+            CHECK(g.out.window == Window::Centred && g.flow.Now() == Flow::Phase::Launch);
++            CHECK(g.out.window == Window::Off && g.flow.Now() == Flow::Phase::Launch);        // its X menu goes away unseen
 +            g.in.beat = false;
 +            g.Run(20);
 +            g.in.scene = "";
@@ -5353,11 +5487,44 @@ index 0000000..570c7e5
 +        g.PressX();
 +        g.flow.Launched();
 +        g.in.beat = false;
-+        g.Run(60);
++        g.Run(40);
++        CHECK(g.flow.Now() == Flow::Phase::Away && g.out.window == Window::Off);        // the X menu leaves
++        g.in.menuThere = false;
++        g.Run(20);
++        CHECK(g.out.window == Window::Off);
++        g.in.saving = true;
++        g.Run(1);
++        CHECK(g.out.window == Window::Centred);
++        g.Run(2000);        // however long the player thinks about it
 +        CHECK(g.flow.Now() == Flow::Phase::Away && g.out.window == Window::Centred);
++        g.in.saving = false;
++        g.Run(1);
++        CHECK(g.out.window == Window::Off);     // at once: the X menu's bottom screen comes back unseen
++        g.Run(30);
++        g.in.menuThere = true;
++        g.Run(60);
++        CHECK(g.out.window == Window::Off);
 +        g.in.event = false;
 +        g.Run(2);
 +        CHECK(g.flow.Now() == Flow::Phase::Field && g.out.window == Window::Off);
++    }
++    {   // Something in the field's place that nobody knows: shown once it can't be a screen loading any more, gone with it.
++        Game g;
++        g.PressX();
++        g.flow.Launched();
++        g.in.beat = false;
++        g.in.menuThere = false;
++        g.Run(100);
++        CHECK(g.out.window == Window::Off);
++        g.Tap(&Flow::In::toggle);
++        CHECK(g.out.window == Window::Corner);      // the player's key works all along
++        g.Tap(&Flow::In::toggle);
++        g.Tap(&Flow::In::toggle);
++        g.Run(150);
++        CHECK(g.out.window == Window::Centred);
++        g.in.menuThere = true;
++        g.Run(1);
++        CHECK(g.out.window == Window::Off);
 +    }
 +    {   // The game didn't take the order: its own menu in the window, not a blank screen.
 +        Game g;
@@ -5414,6 +5581,8 @@ index 0000000..570c7e5
 +                if (r() % 60 == 0) g.in.event = r() % 2;
 +                if (r() % 80 == 0) g.in.scene = scenes[r() % 6];
 +                g.in.toggle = r() % 50 == 0;
++                if (r() % 70 == 0) g.in.saving = r() % 2;
++                if (r() % 70 == 0) g.in.menuThere = r() % 2;
 +                g.in.back = r() % 50 == 0;
 +                if (r() % 200 == 0 && g.flow.Now() == Flow::Phase::Menu) g.flow.Launched();
 +                if (r() % 300 == 0) g.flow.ShowNav();
@@ -5431,10 +5600,10 @@ index 0000000..570c7e5
 +}
 diff --git a/plugin/tests/gen6_menu_test.cpp b/plugin/tests/gen6_menu_test.cpp
 new file mode 100644
-index 0000000..99c996d
+index 0000000..1810d0b
 --- /dev/null
 +++ b/plugin/tests/gen6_menu_test.cpp
-@@ -0,0 +1,314 @@
+@@ -0,0 +1,347 @@
 +// Alpha Sapphire's menus on the PC (Gen6Data.cpp, Gen6Menu.cpp) over a made-up save and RomFS (gen6_fixture.py): what they
 +// read, what they ask the game for, how the orders are carried out, and a long run of random keys and taps in all looks.
 +//
@@ -5663,10 +5832,41 @@ index 0000000..99c996d
 +        w8(btn + 0x24, 1); CHECK(G::ReadBattle(rd, scene).page == G::BattleSnap::Page::None); w8(btn + 0x24, 0);
 +        for (int i = 0; i < 4; i++) { w8(cur + 0x14, i); step(); CHECK(page.Shown()); }
 +        // Fingers land where the art is: every button gives the game's own number.
-+        static const char *const what[4] = { "fight", "run", "pokemon", "bag" };
++        static const char *const what[4] = { "fight", "bag", "pokemon", "run" };
 +        for (int c = 0; c < 4; c++) { int hits = 0; for (int y = 0; y < 240; y += 2) for (int x = 0; x < 400; x += 2) hits += page.Tap(x, y) == c; if (hits < 40) std::printf("%s %d\n", what[c], hits); CHECK(hits >= 40); }
 +        const auto draws = [&] { Host::App(true, true); static int own = 0; std::vector<u8> px(400 * 240 * 3); const UI::Surface sf{ px.data(), 3, 1200, UI::PixelFormat::BGR8, 400, 240 }; const int slot = UI::Record::Begin(&own, page.Area(), 0); UI::Canvas cv(sf); if (slot >= 0) cv.SetRecord(slot); page.Draw(cv, t); const u32 used = slot >= 0 ? UI::Record::BlockForTest().slot[slot].used : 0; UI::Record::Hide(&own); return used; };
 +        t += 2000; CHECK(draws() > 200);
++        // Where each is on the picture, and that the directions lead there: from every place, the way pressed goes to something
++        // that really lies that way (or nowhere), everything can be reached, and nothing that isn't there.
++        const auto centre = [&](int c, int &cx, int &cy) { int n = 0; cx = cy = 0; for (int y = 0; y < 240; y++) for (int x = 0; x < 400; x++) if (page.Tap(x, y) == c) { cx += x; cy += y; n++; } if (n) { cx /= n; cy /= n; } return n != 0; };
++        const auto directions = [&](int places, u8 last, bool wraps, bool nobag) {
++            u8 to[28]; std::memset(to, 0xEE, sizeof(to));
++            G::BattleSnap now2 = G::ReadBattle(rd, scene); now2.bagOff = nobag;
++            const int n = G::Directions(now2, last, to); CHECK(n == (places == 4 && now2.page == G::BattleSnap::Page::Command ? 16 : 28));
++            u32 seen = 1, todo = 1;
++            for (int round = 0; round < 8; round++) for (int i = 0; i < places; i++) if (todo >> i & 1) for (int d = 0; d < 4; d++) { const u8 v = to[4 * i + d]; CHECK(v < places); seen |= 1u << v; todo |= 1u << v; }
++            for (int i = 0; i < places; i++)
++            {
++                int ax, ay, bx, by; if (!centre(i, ax, ay)) { CHECK(!(seen >> i & 1)); continue; }
++                CHECK((seen >> i & 1) || (nobag && i == 1));
++                for (int d = 0; d < 4; d++)
++                {
++                    const int v = to[4 * i + d]; if (v == i) continue; CHECK(centre(v, bx, by));
++                    const bool right2 = d == 0 ? by < ay : d == 1 ? by > ay : d == 2 ? bx < ax : bx > ax;
++                    CHECK(right2 || (wraps && d < 2));
++                }
++            }
++            if (nobag) CHECK(!(seen >> 1 & 1));
++        };
++        directions(4, 0, false, false); directions(4, 0, false, true);
++        // The game keeps such a list, or it doesn't: only one of the right length is ever written to.
++        CHECK(G::ReadBattle(rd, scene).ways == 0); w32(cur + 0xC, cur + 0x20); CHECK(G::ReadBattle(rd, scene).ways == 0); w32(cur + 0x10, 4); CHECK(G::ReadBattle(rd, scene).ways == cur + 0x20);
++        // BACK for the second of two, and a battle without the Bag.
++        w8(cmd + 0xD6, 1); CHECK(!G::ReadBattle(rd, scene).back); w8(cmd + 0xD6, 0); w8(cmd + 0xD7, 1); CHECK(G::ReadBattle(rd, scene).back && !G::ReadBattle(rd, scene).bagOff); w8(cmd + 0xD7, 0);
++        w8(cmd + 0xD5, 0); CHECK(G::ReadBattle(rd, scene).bagOff); w8(cmd + 0xD5, 1);
++        // RUN: no window, whatever the game does with its own screen meanwhile. (3 is POKEMON, 4 the Bag: a window.)
++        w8(cmd + 0xFC, 1); w8(cmd + 0x120, 1); step(); CHECK(page.Bottom() == G::Window::Off); w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); step();
++        w8(cmd + 0xFC, 3); w8(cmd + 0x120, 1); step(); CHECK(page.Bottom() == G::Window::Centred); w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); step();
 +        // FIGHT: the page lingers for the press, then the moves.
 +        w8(cur + 0x14, 0); step(); w8(cmd + 0xFC, 0); w8(cmd + 0x120, 1); step();
 +        CHECK(page.Shown() && page.Tap(350, 100) == -1);
@@ -5678,8 +5878,10 @@ index 0000000..99c996d
 +        CHECK(page.Shown() && page.Describe().compare(0, 5, "moves") == 0);
 +        for (int c = 0; c < 4; c++) { int hits = 0; for (int y = 0; y < 240; y += 2) for (int x = 0; x < 400; x += 2) hits += page.Tap(x, y) == c; CHECK(hits >= 40); }
 +        t += 2000; CHECK(draws() > 200);
++        directions(4, 0, true, false);
 +        w8(mov + 0xD5, 1); w8(mov + 0xD6, 1); step(); CHECK(G::ReadBattle(rd, scene).mega);
 +        { int hits = 0; for (int y = 0; y < 240; y += 2) for (int x = 0; x < 400; x += 2) hits += page.Tap(x, y) == 4; CHECK(hits >= 40); }
++        directions(5, 2, true, false);
 +        w8(mov + 0xE5, 1); w8(cur + 0x54, 4); step(); CHECK(G::ReadBattle(rd, scene).megaOn && page.Moving(t) && draws() > 200);
 +        // A move is chosen: the turn, no window. In a double battle the target comes: the window.
 +        w8(cur + 0x54, 1); step(); w8(mov + 0xE3, 1); w8(mov + 0x104, 1); for (int i = 0; i < 20; i++) step();
@@ -5688,13 +5890,13 @@ index 0000000..99c996d
 +        w8(mov + 0xE3, 1); w8(mov + 0x104, 1); step(); CHECK(page.Bottom() == G::Window::Corner); w8(scr + 0x78, 0);
 +        show(mov, lay + 0x30, false); w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); show(cmd, lay + 0x20, true); step(); CHECK(page.Shown() && page.Bottom() == G::Window::Off);
 +        // The Bag; and a party list that comes by itself after a faint; and a question.
-+        w8(cmd + 0xFC, 1); w8(cmd + 0x120, 1); step(); CHECK(!page.Shown() && page.Bottom() == G::Window::Centred);
++        w8(cmd + 0xFC, 4); w8(cmd + 0x120, 1); step(); CHECK(!page.Shown() && page.Bottom() == G::Window::Centred);
 +        w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); step(); CHECK(page.Shown());
 +        w8(cmd + 0xFC, 0); w8(cmd + 0x120, 1); for (int i = 0; i < 20; i++) step();
 +        CHECK(page.Bottom() == G::Window::Off); w32(scr + 0x194, 0x08060000); w32(scr + 0x198, 0x08060000); step(); CHECK(page.Bottom() == G::Window::Centred); w32(scr + 0x194, 0);
 +        step(); CHECK(page.Bottom() == G::Window::Centred); t += 700; step(); CHECK(page.Bottom() == G::Window::Off);     // a moment, then the turn plays
 +        // The Bag, opened from the buttons: the window waits for it, however long, and goes after it.
-+        w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); step(); w8(cmd + 0xFC, 1); w8(cmd + 0x120, 1); step(); t += 3000; step(); CHECK(page.Bottom() == G::Window::Centred);
++        w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); step(); w8(cmd + 0xFC, 5); w8(cmd + 0x120, 1); step(); t += 3000; step(); CHECK(page.Bottom() == G::Window::Centred);
 +        w32(scr + 0x1F0, 0x08060000); w32(scr + 0x1F4, 0x08060000); step(); t += 9000; step(); CHECK(page.Bottom() == G::Window::Centred);
 +        w32(scr + 0x1F0, 0); w32(scr + 0x1F4, 0); step(); t += 700; step(); CHECK(page.Bottom() == G::Window::Off);
 +        w8(cmd + 0xFC, 7); w8(cmd + 0x120, 0); step(); CHECK(page.Bottom() == G::Window::Off); w8(cmd + 0xFC, 0); w8(cmd + 0x120, 1); for (int i = 0; i < 20; i++) step();
@@ -5751,7 +5953,7 @@ index 0000000..99c996d
 +}
 diff --git a/tools/package-sapphire.py b/tools/package-sapphire.py
 new file mode 100755
-index 0000000..32d7170
+index 0000000..148f53d
 --- /dev/null
 +++ b/tools/package-sapphire.py
 @@ -0,0 +1,74 @@
@@ -5780,7 +5982,7 @@ index 0000000..32d7170
 +    if len(sys.argv) < 3:
 +        raise SystemExit(__doc__)
 +    plugin, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-+    version = sys.argv[3] if len(sys.argv) > 3 else "0.2.0"
++    version = sys.argv[3] if len(sys.argv) > 3 else "0.2.1"
 +    code = plugin.read_bytes()
 +    if code[:4] != b"3GX$" or len(code) < 100_000:
 +        raise SystemExit("package-sapphire: %s is not a 3GX plugin" % plugin)

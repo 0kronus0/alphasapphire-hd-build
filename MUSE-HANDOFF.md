@@ -3,9 +3,10 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**State of 0.2.0:** 0.1.0 runs on Garrett's phone. New here: Save works like pressing the
-game's own Save button, and battles have the HD buttons. The tests pass, but **0.2.0 has
-not run on a phone yet.**
+**State of 0.2.1:** 0.2.0 runs on Garrett's phone. Saving and the battle buttons work.
+Fixed here: BAG and RUN were swapped, the directions now match the picture, the gray
+arrow bar is gone, and the bottom screen no longer flashes after a save. The tests pass,
+but **0.2.1 has not run on a phone yet.**
 
 ## Muse: build the update
 
@@ -34,22 +35,25 @@ Rules:
 1. Save the new `stars-sapphire.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.2.0** and that it is turned on.
+3. Check that the version says **0.2.1** and that it is turned on.
 4. Start the game and load your save.
 
-**Test 1: Save.** Press **X**, then **Y**. Finish the save the way the game asks.
-Close the game, start it again.
+**Test 1: the X menu and Save.** Press **X**. The gray bar with the arrow should be gone.
+Then press **Y** and save. The bottom screen should show only for the save itself.
 
-**STOP.** Is your progress there?
-- **Yes:** go on.
-- **No, or it hangs on the save screen:** turn the mod off, save with the game's own menu, and
-  send Opus the log.
+**Test 2: one wild battle.** Move around the buttons before you pick one:
 
-**Test 2: one wild battle.** You should see FIGHT, BAG, POKEMON and RUN on the right.
-Pick FIGHT, look at the moves, use one. Open the Bag once and go back.
+| From | Up | Down | Left | Right |
+|---|---|---|---|---|
+| FIGHT | POKEMON | BAG | RUN | - |
+| POKEMON | - | FIGHT | RUN | - |
+| BAG | FIGHT | RUN | RUN | - |
+| RUN | FIGHT | - | - | BAG |
 
-**STOP.** If the buttons are missing or don't match what the game does, press **L + R**: that
-brings the old small window up. You can finish the battle with it. Then send the log.
+At the moves: up and down go through the list, left goes to Mega Evolution, right comes back.
+
+**STOP.** Open BAG and go back, then use RUN. Does each one do what it says?
+If not, press **L + R** for the old window, finish the battle with it, and send the log.
 
 **Test 3, whenever they come up:** a DexNav battle, a horde, a double battle, Mega Evolution,
 learning a fifth move, a Pokemon fainting.
