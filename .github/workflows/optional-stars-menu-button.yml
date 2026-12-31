@@ -1,0 +1,42 @@
+# OPTIONAL. Runs only by hand. Makes a sideload copy of the public Stars Deluxe beta.26 app whose top menu button hides itself.
+name: Optional - Stars app with a hiding menu button
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IPA_URL: https://github.com/bigslayerrr/stars-deluxe/releases/download/v0.1.0-beta.26/StarsDeluxe-0.1.0-beta.26-ios.ipa
+  IPA_SHA256: a55afecca4505d97f89b772b84158d10b7c48613b3d6d4e3c8902b365f9bf6b9
+
+jobs:
+  app:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the public app
+        run: |
+          curl -fL --retry 3 -o app.ipa "$IPA_URL"
+          echo "$IPA_SHA256  app.ipa" | shasum -a 256 -c -
+      - name: Build the add-on
+        run: |
+          xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=16.0 -fobjc-arc -O2 -Wall -dynamiclib \
+            -framework UIKit -framework Foundation \
+            -install_name @executable_path/Frameworks/StarsTopEdge.dylib \
+            optional-menu-button/StarsTopEdge.m -o StarsTopEdge.dylib
+          file StarsTopEdge.dylib
+      - name: Put it into the app
+        run: |
+          python3 -m venv venv && venv/bin/pip install -q lief==1.0.0
+          mkdir app out && (cd app && unzip -q ../app.ipa)
+          venv/bin/python optional-menu-button/add_library.py app/Payload/StarsDeluxe.app StarsTopEdge.dylib
+          otool -L app/Payload/StarsDeluxe.app/StarsDeluxe | grep StarsTopEdge
+          (cd app && zip -qry ../out/Stars-hiding-menu-button-unsigned.ipa .)
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stars-hiding-menu-button
+          path: out
+          if-no-files-found: error

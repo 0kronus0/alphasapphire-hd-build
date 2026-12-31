@@ -1,0 +1,183 @@
+diff --git a/ManicEmu/ManicEmu/Sources/Business/Play/VIewControllers/PlayViewController.swift b/ManicEmu/ManicEmu/Sources/Business/Play/VIewControllers/PlayViewController.swift
+index 57e6c8f..3544e0f 100644
+--- a/ManicEmu/ManicEmu/Sources/Business/Play/VIewControllers/PlayViewController.swift
++++ b/ManicEmu/ManicEmu/Sources/Business/Play/VIewControllers/PlayViewController.swift
+@@ -22,6 +22,23 @@ import Kingfisher
+ import MetalKit
+ 
+ //MARK: 主类
++#if !os(tvOS)
++/// Lets a gesture start only in a strip along the top edge, next to the skin's own touches.
++private final class TopEdgeGestureFilter: NSObject, UIGestureRecognizerDelegate {
++    private let strip: CGFloat = 56
++    
++    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
++        guard let view = gestureRecognizer.view else { return false }
++        return touch.location(in: view).y <= view.safeAreaInsets.top + strip
++    }
++    
++    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
++                           shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
++        return true
++    }
++}
++#endif
++
+ class PlayViewController: GameViewController {
+     //游戏 业务层定义 注意和core里面定义的Game区分
+     private let manicGame: Game
+@@ -137,6 +154,13 @@ class PlayViewController: GameViewController {
+     ///flex皮肤的menu和flex按钮
+     private weak var flexMenuButton: UIView? = nil
+     private weak var flexButton: UIView? = nil
++#if !os(tvOS)
++    /// The menu button hides itself and comes back from the top edge (swipe down or long-press).
++    private var topMenuHideWork: DispatchWorkItem? = nil
++    private var topMenuShown = true
++    private let topEdgeGestureFilter = TopEdgeGestureFilter()
++    private static let topMenuVisibleSeconds: TimeInterval = 3
++#endif
+     ///PscxReArmed init device
+     private var pscxReArmedDeviceType = R.Strings.PSXController
+     
+@@ -885,11 +909,19 @@ class PlayViewController: GameViewController {
+             updateTriggerPro()
+         }
+ #endif
+-        // In full-screen mode, tap the screen to temporarily show menu and flex buttons.
+-        view.addTapGesture(handler: { [weak self] _ in
+-            guard let self, self.isFullScreen else { return }
+-            self.showFlexButtonsTemporarily()
+-        })
++#if !os(tvOS)
++        // The menu button comes back from the top edge only, so a stray tap never shows it.
++        let swipeDown = UISwipeGestureRecognizer(target: self, action: #selector(topEdgeGesture(_:)))
++        swipeDown.direction = .down
++        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(topEdgeGesture(_:)))
++        longPress.minimumPressDuration = 0.5
++        for gesture in [swipeDown, longPress] as [UIGestureRecognizer] {
++            gesture.delegate = topEdgeGestureFilter
++            gesture.cancelsTouchesInView = false
++            gesture.delaysTouchesEnded = false
++            view.addGestureRecognizer(gesture)
++        }
++#endif
+     }
+     
+     override func viewWillAppear(_ animated: Bool) {
+@@ -1119,6 +1151,9 @@ class PlayViewController: GameViewController {
+         }
+         
+         guard !isPaused || input.stringValue == "menu" else { return }
++#if !os(tvOS)
++        if isHiddenMenuTouch(gameController, input: input) { return }
++#endif
+         if let directKeyboardInput = input as? AnyInput,
+            directKeyboardInput.type == .controller(GameControllerInputType("directKeyboard")) {
+             if manicGame.isRuffleCore,
+@@ -2763,6 +2798,11 @@ extension PlayViewController {
+         //Set Skin Sound Effects
+         controllerView.enableSkinSoundEffects = Settings.defalut.getExtraBool(key: ExtraKey.skinSoundEffects.rawValue) ?? true
+         
++#if !os(tvOS)
++        // New skin, rotation, or a controller connected: show the menu button once, then hide it.
++        showTopMenu()
++#endif
++        
+         //更新背景
+         updateBackground()
+         
+@@ -4237,32 +4277,72 @@ extension PlayViewController {
+         }
+     }
+     
+-    private func showFlexButtonsTemporarily() {
+-        guard let flexMenuButton, let flexButton, isFullScreen else { return }
+-        if flexMenuButton.isHidden {
+-            flexMenuButton.alpha = 0
+-            flexMenuButton.isHidden = false
+-            
++#if !os(tvOS)
++    /// The skin's own menu button, and the flex button beside it in full screen.
++    private func topMenuItemViews() -> [UIView] {
++        var views: [UIView] = []
++        for view in controllerView.contentView.subviews {
++            guard let buttons = view as? ButtonsDynamicEffectView else { continue }
++            for itemView in buttons.itemViews {
++                guard itemView.item.kind == .button,
++                      let input = itemView.item.inputs.allInputs.first else { continue }
++                if input.stringValue == "menu" || (isFullScreen && input.stringValue == "flex") {
++                    views.append(itemView)
++                }
++            }
++        }
++        return views
++    }
++    
++    @objc private func topEdgeGesture(_ gesture: UIGestureRecognizer) {
++        // A swipe reports .ended, a long press .began.
++        guard gesture.state == .began || (gesture is UISwipeGestureRecognizer && gesture.state == .ended) else { return }
++        showTopMenu()
++    }
++    
++    /// Shows the menu button for a few seconds. Called again, it starts the time over.
++    private func showTopMenu() {
++        topMenuHideWork?.cancel()
++        topMenuShown = true
++        let views = topMenuItemViews()
++        for view in views where view.isHidden {
++            view.alpha = 0
++            view.isHidden = false
+         }
+-        if flexButton.isHidden {
+-            flexButton.alpha = 0
+-            flexButton.isHidden = false
++        UIView.animate(withDuration: 0.2) {
++            views.forEach { $0.alpha = 1 }
++            self.shortcutsButtonContainer.alpha = 1
+         }
+-        UIView.springAnimate(animations: {
+-            flexMenuButton.alpha = 1
+-            flexButton.alpha = 1
+-        })
+-        DispatchQueue.main.asyncAfter(delay: 5, execute: {
+-            UIView.springAnimate(animations: {
+-                flexMenuButton.alpha = 0
+-                flexButton.alpha = 0
+-            }, completion: { _ in
+-                flexMenuButton.isHidden = true
+-                flexButton.isHidden = true
+-            })
++        let work = DispatchWorkItem { [weak self] in
++            self?.hideTopMenu()
++        }
++        topMenuHideWork = work
++        DispatchQueue.main.asyncAfter(deadline: .now() + Self.topMenuVisibleSeconds, execute: work)
++    }
++    
++    private func hideTopMenu() {
++        let views = topMenuItemViews()
++        topMenuShown = false
++        UIView.animate(withDuration: 0.25, animations: {
++            views.forEach { $0.alpha = 0 }
++            self.shortcutsButtonContainer.alpha = 0
++        }, completion: { [weak self] _ in
++            // Brought back while it was fading: leave it.
++            guard let self, !self.topMenuShown else { return }
++            views.forEach { $0.isHidden = true }
+         })
+     }
+     
++    /// The skin still reports touches on a hidden button. Those don't open the menu.
++    private func isHiddenMenuTouch(_ gameController: any GameController, input: any Input) -> Bool {
++        return input.stringValue == "menu"
++            && (gameController as AnyObject) === controllerView
++            && !topMenuShown
++            && !GameOptionsView.hasShownInstance
++            && !topMenuItemViews().isEmpty
++    }
++#endif
++    
+     private func updateN64Resolution(_ resolution: GameOption.Resolution, reload: Bool) {
+         if manicGame.isN64ParaLLEl {
+             LibretroCore.sharedInstance().updateConfig(EmulationCore.Mupen64PlushNext.name,
