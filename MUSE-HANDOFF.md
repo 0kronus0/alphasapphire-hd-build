@@ -3,10 +3,10 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**State of 0.2.1:** 0.2.0 runs on Garrett's phone. Saving and the battle buttons work.
-Fixed here: BAG and RUN were swapped, the directions now match the picture, the gray
-arrow bar is gone, and the bottom screen no longer flashes after a save. The tests pass,
-but **0.2.1 has not run on a phone yet.**
+**State of 0.3.0:** 0.2.1 runs on Garrett's phone: menus, saving, battle buttons. New here:
+the battle's party, Bag and yes/no questions in HD, moving Pokemon in the PC Boxes, a settings
+menu with both looks, instant text, and no gray arrow for a split second. All tests pass on a
+computer, but **0.3.0 has not run on a phone yet.**
 
 ## Muse: build the update
 
@@ -35,37 +35,47 @@ Rules:
 1. Save the new `stars-sapphire.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.2.1** and that it is turned on.
+3. Check that the version says **0.3.0** and that it is turned on. The file is bigger than last time
+   (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
-**Test 1: the X menu and Save.** Press **X**. The gray bar with the arrow should be gone.
-Then press **Y** and save. The bottom screen should show only for the save itself.
+**If a battle ever acts up:** press **L + R**. The HD part steps aside and the game's own screen
+takes over for the rest of that battle. L + R again brings HD back.
 
-**Test 2: one wild battle.** Move around the buttons before you pick one:
+**Test 1: looks and settings.** Press **X**, open **Options**. Change the look from Alola Edge to
+Honeycomb and back. Turn on instant text and talk to somebody. Walk around and open X a few times:
+the gray bar with the arrow should never show, not even for a moment. Save with **Y**.
 
-| From | Up | Down | Left | Right |
-|---|---|---|---|---|
-| FIGHT | POKEMON | BAG | RUN | - |
-| POKEMON | - | FIGHT | RUN | - |
-| BAG | FIGHT | RUN | RUN | - |
-| RUN | FIGHT | - | - | BAG |
+**STOP.** Did the save work and the menu look right in both looks? If not, send the log and wait.
 
-At the moves: up and down go through the list, left goes to Mega Evolution, right comes back.
+**Test 2: PC Boxes, with a Pokemon you don't mind losing.** X, PC Boxes. **A** picks it up, move,
+**A** puts it down. **X** shows its summary, **B** puts it back where it was. Move one inside a box,
+one from a box to your party, and one back. Save, close the game, open it again.
 
-**STOP.** Open BAG and go back, then use RUN. Does each one do what it says?
-If not, press **L + R** for the old window, finish the battle with it, and send the log.
+**STOP.** Is everybody where you put them? Nobody missing, nobody twice? If anything is off, go back
+to your copied save and send the log. Don't keep playing on that save.
 
-**Test 3, whenever they come up:** a DexNav battle, a horde, a double battle, Mega Evolution,
-learning a fifth move, a Pokemon fainting.
+**Test 3: one easy wild battle.**
+1. Open **POKEMON**, go up and down, press A on one: **Switch, Restore, Summary**. Look at a Summary.
+2. Open **BAG**. L and R change the pocket. Use a Potion on somebody who is hurt.
+3. Next turn: open BAG again and go back with B. Then throw a ball.
+
+**STOP.** Did the right item get used, on the right Pokemon? If the wrong thing happens even once,
+press L + R, finish the battle that way, and send the log.
+
+**Test 4, whenever they come up:** a Pokemon fainting, "Use next Pokemon?", learning a fifth move,
+a double battle, a horde, DexNav, Mega Evolution.
 
 | Button | What it does |
 |---|---|
 | X | HD menu |
 | Y in the menu | Save |
 | START in Pokemon, Bag or Pokedex | the game's own version of that screen |
+| A in PC Boxes | pick up, put down. X is the summary, B puts it back |
 | SELECT in PC Boxes | list of all boxes |
-| L + R | the game's bottom screen by hand: off, corner, large |
-| D-pad, A, B in battle | same as always, the HD buttons follow |
+| L + R | the game's bottom screen by hand: off, corner, large. In a battle: HD off or on |
+| D-pad, A, B in battle | same as always |
+| L, R in the battle Bag | other pocket |
 | R at the moves | Mega Evolution on or off |
 | C-stick, then ZL | move the pointer on that bottom screen, then tap |
 
@@ -77,13 +87,17 @@ You can also tap the HD menus with your finger.
 |---|---|
 | X menu, Pokemon, summaries | HD |
 | Bag | HD. Everyday medicine and giving items work there. TMs, key items and the rest open the game's own Bag |
-| PC Boxes | HD, **only to look**. Move Pokemon at a real PC, in the window |
+| PC Boxes | HD, and you can move Pokemon |
+| Options | HD: look, motion, text speed, battle speed, battle effects and style. START opens the game's own |
 | Pokedex | HD list. A opens the game's own page |
-| Trainer Card, Options, Save | the game's own screen, in a window |
+| Trainer Card, Save | the game's own screen, in a window |
 | Battle: FIGHT, BAG, POKEMON, RUN, the moves, Mega | HD, with PP and how effective each move is |
-| Battle: Bag, party, choosing a target, yes or no, forgetting a move | the game's own screen, in a window that comes and goes by itself |
+| Battle: party, Switch, Restore, Summary, Bag, item on whom | HD |
+| Battle: yes or no, next Pokemon or run, forget a move or not | HD, in the game's own words |
+| Battle: choosing a target, which move an Ether is for, which move to forget, "it can't be used" messages | the game's own screen, in a window that comes and goes by itself |
 | Triple and rotation battles: the moves | the game's own screen, in a window |
-| Map, DexNav, PokeNav, contests, soaring, shops | the game's own screen, in a window |
+| Map, DexNav, PokeNav, contests, soaring, shops, text boxes, the name keyboard | the game's own screen |
+| Skipping cutscenes | not in this version |
 
 Anything the menus don't recognise stays the game's own screen on purpose. HP bars and battle
 text on the top picture are still the game's own.
@@ -155,6 +169,8 @@ Only if Stars doesn't work.
 ## Send back
 
 - `stars-sapphire.log` from the top of the emulator's SD folder. Good lines are
-  `X menu hook: 0`, `names: in`, `order: done` and `battle: command`.
+  `X menu hook: 0`, `names: in`, `gen6: a battle's answers: ...`, `order: done`, `battle: party`
+  and `battle: bag`. If it says `battle: the game's own Bag`, please send it: that is the one
+  place where the new Bag gives up and hands over.
 - A screenshot of a battle, and of anything that looks wrong.
-- What happened in the three tests above.
+- What happened in the four tests above.
