@@ -1079,7 +1079,7 @@ index 0000000..e468267
 +    static const int BagTabFirst = SD_GEN6 ? 1 : 0;
 +}
 diff --git a/plugin/Makefile b/plugin/Makefile
-index 2fd9395..a1c9dea 100644
+index 2fd9395..6828be5 100644
 --- a/plugin/Makefile
 +++ b/plugin/Makefile
 @@ -14,10 +14,19 @@ CTRPFLIB ?= $(DEVKITPRO)/libctrpf
@@ -1092,7 +1092,7 @@ index 2fd9395..a1c9dea 100644
 +ifeq ($(SD_GEN6),1)
 +PLGNAME  := stars-sapphire
 +BUILD    := Build-sapphire
-+SAPPHIRE_VERSION ?= 0.3.0
++SAPPHIRE_VERSION ?= 0.3.1
 +else
  PLGNAME  := usum-onescreen
 +BUILD    := Build
@@ -1199,10 +1199,10 @@ index 8acf604..9a34859 100644
      {
 diff --git a/plugin/Sources/Gen6Battle.cpp b/plugin/Sources/Gen6Battle.cpp
 new file mode 100644
-index 0000000..62f3317
+index 0000000..5a460c4
 --- /dev/null
 +++ b/plugin/Sources/Gen6Battle.cpp
-@@ -0,0 +1,1011 @@
+@@ -0,0 +1,1010 @@
 +// The HD battle buttons over Alpha Sapphire's own battle (Gen6Battle.hpp).
 +
 +#include "Gen6Battle.hpp"
@@ -1315,13 +1315,12 @@ index 0000000..62f3317
 +        return s.memberCount > 0;
 +    }
 +
-+    // The Bag the battle takes from: its main part's getter, if it is the one line it should be ("return my +X").
-+    static u32 BattleBag(const MemRead &read, u32 main)
++    // The Bag the battle takes from, the way the view's own getter goes (DllBattle +0xD0A9C): its main part, that one's setup, there.
++    static u32 BattleBag(const MemRead &read, u32 view)
 +    {
-+        u32 table = 0, get = 0, code[2] = {}, bag = 0, vt = 0;
-+        if (!Word(read, main, table) || !Word(read, table + 0x58, get) || get == 0 || (get & 3) != 0 || !Word(read, get, code[0]) || !Word(read, get + 4, code[1])
-+            || (code[0] & 0xFFFFF000) != 0xE5900000 || code[1] != 0xE12FFF1E || !Word(read, main + (code[0] & 0xFFF), bag) || bag == 0
-+            || !Word(read, bag, vt) || vt != Addr::VtMyItem)
++        u32 main = 0, setup = 0, bag = 0, table = 0;
++        if (!Word(read, view + 0xC, main) || main == 0 || !Word(read, main + 0x10, setup) || setup == 0 || !Word(read, setup + 0x80, bag) || bag == 0
++            || !Word(read, bag, table) || table != Addr::VtMyItem)
 +            return 0;
 +        return bag;
 +    }
@@ -1337,7 +1336,7 @@ index 0000000..62f3317
 +    }
 +
 +    // One of the party's or the Bag's screens, if `now` is one. `parts` .. `end`: where its owner keeps them all.
-+    static void ReadPanel(const MemRead &read, u32 base, u32 main, const u8 *c, u32 now, u32 parts, u32 end, BattleSnap &s)
++    static void ReadPanel(const MemRead &read, u32 base, u32 view, const u8 *c, u32 now, u32 parts, u32 end, BattleSnap &s)
 +    {
 +        static u8 app[0x310];
 +        u32 table = 0;
@@ -1418,17 +1417,17 @@ index 0000000..62f3317
 +            return;
 +        default: return;
 +        }
-+        w.bag = BattleBag(read, main);
++        w.bag = BattleBag(read, view);
 +        if (!w.says) s.page = BPage::Bag;
 +    }
 +
 +    // Who has them: the party after a faint, the party from the button, the Bag, a question.
-+    static void ReadPanels(const MemRead &read, u32 base, u32 main, const u8 *c, BattleSnap &s)
++    static void ReadPanels(const MemRead &read, u32 base, u32 view, const u8 *c, BattleSnap &s)
 +    {
 +        for (u32 owner : { 0xA8u, 0x144u })
-+            if (s.page == BPage::None && !s.settling && !s.walk.says && s.walk.stage == 0) ReadPanel(read, base, main, c, Get32(c + owner + 0x50), owner + 0x54, owner + 0x74, s);
-+        if (s.page == BPage::None && !s.settling && !s.walk.says && s.walk.stage == 0) ReadPanel(read, base, main, c, Get32(c + 0x1F0), 0x1F4, 0x204, s);
-+        if (s.page == BPage::None && !s.settling && !s.walk.says && s.walk.stage == 0) ReadPanel(read, base, main, c, Get32(c + 0x240), 0x244, 0x244, s);
++            if (s.page == BPage::None && !s.settling && !s.walk.says && s.walk.stage == 0) ReadPanel(read, base, view, c, Get32(c + owner + 0x50), owner + 0x54, owner + 0x74, s);
++        if (s.page == BPage::None && !s.settling && !s.walk.says && s.walk.stage == 0) ReadPanel(read, base, view, c, Get32(c + 0x1F0), 0x1F4, 0x204, s);
++        if (s.page == BPage::None && !s.settling && !s.walk.says && s.walk.stage == 0) ReadPanel(read, base, view, c, Get32(c + 0x240), 0x244, 0x244, s);
 +    }
 +
 +    int Directions(const BattleSnap &snap, u8 move, u8 out[28])
@@ -1528,7 +1527,7 @@ index 0000000..62f3317
 +                }
 +            }
 +        }
-+        if (s.page == BPage::None) ReadPanels(read, base, main, c, s);
++        if (s.page == BPage::None) ReadPanels(read, base, view, c, s);
 +        return s;
 +    }
 +
@@ -6885,7 +6884,7 @@ index deb4dfb..0ab2264 100644
  
 diff --git a/plugin/docs/ALPHA-SAPPHIRE.md b/plugin/docs/ALPHA-SAPPHIRE.md
 new file mode 100644
-index 0000000..3d3ea80
+index 0000000..42af0d5
 --- /dev/null
 +++ b/plugin/docs/ALPHA-SAPPHIRE.md
 @@ -0,0 +1,138 @@
@@ -6896,7 +6895,7 @@ index 0000000..3d3ea80
 +the Ultra Sun build's, with small switches on `SD_GEN6` (`Includes/Target.hpp`); everything about the game itself is in
 +`Gen6*.cpp`. None of the Ultra Sun code is compiled in.
 +
-+**State (2026-12-31): 0.2.1 runs on an iPhone in the Stars app: menus, saving, battle buttons. 0.3.0 (the battle's party, Bag
++**State (2026-12-31): 0.2.1 runs on an iPhone in the Stars app: menus, saving, battle buttons. 0.3.1 (the battle's party, Bag
 +and questions, moving Pokemon in the PC Boxes, the settings menu with both looks, instant text, no arrow bar from the first
 +frame) has not run on a device yet.** What has been checked, and how, is under "Checks".
 +
@@ -7010,8 +7009,8 @@ index 0000000..3d3ea80
 +
 +The Bag's three screens go by as one: the pocket is chosen with its button, then the item changes places with the one the first
 +button stands for (in that screen's own copy of the list, rebuilt each time it opens), then "use". Back goes out the same way.
-+If a screen doesn't answer for five seconds, the Bag is the game's own until it closes. The Bag comes from the battle's own main
-+part (its getter at `+0x58` of the class table has to be a plain "return my +X"). What an item is good for in a battle:
++If a screen doesn't answer for five seconds, the Bag is the game's own until it closes. The Bag is found as the view's own
++getter finds it (`+0xD0A9C`): view `+0xC` main, `+0x10` setup, `+0x80` the MYITEM, whose class table is checked. What an item is good for in a battle:
 +`a/1/9/8`, a byte an item (1 balls, 2 battle items, 4 HP/PP, 8 conditions), proven by six items everyone knows.
 +
 +## Checks
@@ -7447,10 +7446,10 @@ index 0000000..4df5f0c
 +}
 diff --git a/plugin/tests/gen6_menu_test.cpp b/plugin/tests/gen6_menu_test.cpp
 new file mode 100644
-index 0000000..44e2cd8
+index 0000000..5195222
 --- /dev/null
 +++ b/plugin/tests/gen6_menu_test.cpp
-@@ -0,0 +1,649 @@
+@@ -0,0 +1,652 @@
 +// Alpha Sapphire's menus on the PC (Gen6Data.cpp, Gen6Menu.cpp) over a made-up save and RomFS (gen6_fixture.py): what they
 +// read, what they ask the game for, how the orders are carried out, and a long run of random keys and taps in all looks.
 +//
@@ -7758,8 +7757,9 @@ index 0000000..44e2cd8
 +        // or B, go, and say no. Everything the page does goes through it.
 +        {
 +            namespace B = G::Battle; using P = G::BattleSnap::Page;
-+            const u32 mt = 0x08011000, bagAt = at.save + 0x2D4;
-+            w32(main, mt); w32(mt + 0x58, 0x08012000); w32(0x08012000, 0xE5900CE8); w32(0x08012004, 0xE12FFF1E); w32(main + 0xCE8, bagAt);
++            // The Bag as the view's own getter finds it. Without it, or with something else there: the game's own screens, nothing of ours.
++            const u32 setup = 0x08011000, bagAt = at.save + 0x2D4;
++            w32(view + 0xC, main); w32(main + 0x10, setup); w32(setup + 0x80, bagAt);
 +            enum App { List, Choice, Status, Restore, Pockets, Items, ItemPage, Ask, None };
 +            struct { u32 vt, state, layout, buttons, cursor, at; } const apps[] = {
 +                { B::VtPartyList, 0x12C, 0x118, 0x120, 0x124, 0x08061000 }, { B::VtPartyChoice, 0xFC, 0xE8, 0xF0, 0xF4, 0x08062000 }, { B::VtStatus, 0xF4, 0xE0, 0xE8, 0xEC, 0x08063000 },
@@ -7901,6 +7901,8 @@ index 0000000..44e2cd8
 +                    }
 +                }
 +                CHECK(items > 12);
++                // Not the Bag we know: the window, and no key of ours.
++                w32(setup + 0x80, bagAt + 4); open(Pockets); run(40); { const u32 n = acts; CHECK(!page.Panel() && page.GaveUp() && page.Bottom() == G::Window::Centred); for (int k = 0; k < 20; k++) frame(K::A); CHECK(acts == n); } close(); run(60); CHECK(!page.GaveUp() && page.Bottom() == G::Window::Off); w32(setup + 0x80, bagAt); windows = 0;
 +                // Back from "on whom": through the game's screens to the list, without them being seen.
 +                open(Pockets); run(30); while (page.BagPocket() != 0) { frame(K::L); run(2); } frame(K::A); run(200); CHECK(is("pick")); hit(K::B); run(200); CHECK(is("bag") && now2 == Pockets && windows == 0); hit(K::B); CHECK(now2 == None);
 +                // A potion for one that is well, or has fainted: a word, and it stays in the Bag.
@@ -8102,7 +8104,7 @@ index 0000000..44e2cd8
 +}
 diff --git a/tools/package-sapphire.py b/tools/package-sapphire.py
 new file mode 100755
-index 0000000..4d660bc
+index 0000000..8f10296
 --- /dev/null
 +++ b/tools/package-sapphire.py
 @@ -0,0 +1,72 @@
@@ -8131,7 +8133,7 @@ index 0000000..4d660bc
 +    if len(sys.argv) < 3:
 +        raise SystemExit(__doc__)
 +    plugin, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-+    version = sys.argv[3] if len(sys.argv) > 3 else "0.3.0"
++    version = sys.argv[3] if len(sys.argv) > 3 else "0.3.1"
 +    code = plugin.read_bytes()
 +    if code[:4] != b"3GX$" or len(code) < 100_000:
 +        raise SystemExit("package-sapphire: %s is not a 3GX plugin" % plugin)

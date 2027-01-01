@@ -3,10 +3,12 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**State of 0.3.0:** 0.2.1 runs on Garrett's phone: menus, saving, battle buttons. New here:
+**State of 0.3.1:** 0.2.1 runs on Garrett's phone: menus, saving, battle buttons. New here:
 the battle's party, Bag and yes/no questions in HD, moving Pokemon in the PC Boxes, a settings
 menu with both looks, instant text, and no gray arrow for a split second. All tests pass on a
-computer, but **0.3.0 has not run on a phone yet.**
+computer, but **it has not run on a phone yet.**
+**0.3.1 replaces 0.3.0:** in 0.3.0 the battle Bag and Restore could only open as the game's own
+screen. Nothing else changed.
 
 ## Muse: build the update
 
@@ -35,7 +37,7 @@ Rules:
 1. Save the new `stars-sapphire.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.3.0** and that it is turned on. The file is bigger than last time
+3. Check that the version says **0.3.1** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
