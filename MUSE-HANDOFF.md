@@ -3,12 +3,11 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**State of 0.3.1:** 0.2.1 runs on Garrett's phone: menus, saving, battle buttons. New here:
-the battle's party, Bag and yes/no questions in HD, moving Pokemon in the PC Boxes, a settings
-menu with both looks, instant text, and no gray arrow for a split second. All tests pass on a
-computer, but **it has not run on a phone yet.**
-**0.3.1 replaces 0.3.0:** in 0.3.0 the battle Bag and Restore could only open as the game's own
-screen. Nothing else changed.
+**This is 0.4.0. It replaces 0.3.1** (and 0.3.0). If you haven't built 0.3.1 yet, skip it and build this.
+New in 0.4.0: a third look, **Deep Tide**, next to Alola Edge and Honeycomb in Options. It changes pictures
+and colours only; the buttons, the saving and the battles work exactly as in 0.3.1. 0.2.1 is the last
+version known to run on Garrett's phone. All tests pass on a computer, but **0.3.1 and 0.4.0 have not
+run on a phone yet.**
 
 ## Muse: build the update
 
@@ -37,18 +36,20 @@ Rules:
 1. Save the new `stars-sapphire.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.3.1** and that it is turned on. The file is bigger than last time
+3. Check that the version says **0.4.0** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
 **If a battle ever acts up:** press **L + R**. The HD part steps aside and the game's own screen
 takes over for the rest of that battle. L + R again brings HD back.
 
-**Test 1: looks and settings.** Press **X**, open **Options**. Change the look from Alola Edge to
-Honeycomb and back. Turn on instant text and talk to somebody. Walk around and open X a few times:
+**Test 1: looks and settings.** Press **X**, open **Options**. The first line, **Battle/UI Style**, has the
+looks: go through Honeycomb, **Deep Tide** and back to Alola Edge, then keep the one you like. Open
+Pokemon, Bag and PC Boxes once in Deep Tide. Turn on instant text and talk to somebody. Walk around and open X a few times:
 the gray bar with the arrow should never show, not even for a moment. Save with **Y**.
 
-**STOP.** Did the save work and the menu look right in both looks? If not, send the log and wait.
+**STOP.** Did the save work and the menu look right in every look? If Deep Tide shows empty
+spots or missing pictures, go back to Alola Edge, send a screenshot and keep playing.
 
 **Test 2: PC Boxes, with a Pokemon you don't mind losing.** X, PC Boxes. **A** picks it up, move,
 **A** puts it down. **X** shows its summary, **B** puts it back where it was. Move one inside a box,
