@@ -3,12 +3,18 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**This is 0.4.1. It replaces 0.4.0 and 0.3.1** (and 0.3.0). Skip any of those you haven't built yet.
-New in 0.4.1: a **Map** button in the HD menu, the game's own big map of Hoenn. It takes the place of the
-PokeNav button; the PokeNav is on L + R. New in 0.4.0: a third look, **Deep Tide**, next to Alola Edge and Honeycomb in Options. It changes pictures
-and colours only; the buttons, the saving and the battles work exactly as in 0.3.1. 0.2.1 is the last
-version known to run on Garrett's phone. All tests pass on a computer, but **0.3.1, 0.4.0 and 0.4.1 have not
-run on a phone yet.**
+**This is 0.5.1, a test build. Branch only: no release, nothing posted.** It holds everything before it.
+
+- **New theme, Primal Sapphire**, in place of the last one: every screen, the left panels too. Decorations stand exactly where Alola Edge's flowers stand, switches have a gem, and pictures on the battle buttons stay inside the button.
+- **EV / IV viewer**: Pokemon, Summary, Stats, then **X** (or tap its sign): every IV and EV with a bar, the totals, and how many EVs are left. X goes back. It reads only, it changes nothing.
+- **Easier taps**: a tap just beside a small button (A, B, L, R, pockets, tabs, rows, the PC's arrows) counts for the nearest one.
+- Pictures, colours and taps only. Saving, items, the PC and the battles' code are as before.
+
+**Bart: push this kit to a branch called `test-0.5.1`, not to main.** The build starts by itself. Give Garrett the `.starsmod` from the finished run.
+
+All tests pass on a computer. **Not run on a phone yet.**
+
+**Garrett's test:** X, Options, Battle/UI Style, pick **Primal Sapphire**. Open Pokemon, a Summary, Bag, PC Boxes, Pokedex and one easy wild battle. In a Summary go to Stats and press X. Any empty spot or missing picture: go back to Alola Edge and send a screenshot.
 
 ## Muse: build the update
 
@@ -37,7 +43,7 @@ Rules:
 1. Save the new `stars-sapphire.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.4.1** and that it is turned on. The file is bigger than last time
+3. Check that the version says **0.5.1** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
@@ -45,11 +51,11 @@ Rules:
 takes over for the rest of that battle. L + R again brings HD back.
 
 **Test 1: looks and settings.** Press **X**, open **Options**. The first line, **Battle/UI Style**, has the
-looks: go through Honeycomb, **Deep Tide** and back to Alola Edge, then keep the one you like. Open
-Pokemon, Bag and PC Boxes once in Deep Tide. Turn on instant text and talk to somebody. Walk around and open X a few times:
+looks: go through Honeycomb, **Primal Sapphire** and back to Alola Edge, then keep the one you like. Open
+Pokemon, Bag and PC Boxes once in Primal Sapphire. Turn on instant text and talk to somebody. Walk around and open X a few times:
 the gray bar with the arrow should never show, not even for a moment. Save with **Y**.
 
-**STOP.** Did the save work and the menu look right in every look? If Deep Tide shows empty
+**STOP.** Did the save work and the menu look right in every look? If Primal Sapphire shows empty
 spots or missing pictures, go back to Alola Edge, send a screenshot and keep playing.
 
 **Test 2: PC Boxes, with a Pokemon you don't mind losing.** X, PC Boxes. **A** picks it up, move,
