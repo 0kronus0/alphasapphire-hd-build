@@ -3,10 +3,11 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**This is 0.4.0. It replaces 0.3.1** (and 0.3.0). If you haven't built 0.3.1 yet, skip it and build this.
-New in 0.4.0: a third look, **Deep Tide**, next to Alola Edge and Honeycomb in Options. It changes pictures
+**This is 0.4.1. It replaces 0.4.0 and 0.3.1** (and 0.3.0). Skip any of those you haven't built yet.
+New in 0.4.1: a **Map** button in the HD menu, the game's own big map of Hoenn. It takes the place of the
+PokeNav button; the PokeNav is on L + R. New in 0.4.0: a third look, **Deep Tide**, next to Alola Edge and Honeycomb in Options. It changes pictures
 and colours only; the buttons, the saving and the battles work exactly as in 0.3.1. 0.2.1 is the last
-version known to run on Garrett's phone. All tests pass on a computer, but **0.3.1 and 0.4.0 have not
+version known to run on Garrett's phone. All tests pass on a computer, but **0.3.1, 0.4.0 and 0.4.1 have not
 run on a phone yet.**
 
 ## Muse: build the update
@@ -36,7 +37,7 @@ Rules:
 1. Save the new `stars-sapphire.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.4.0** and that it is turned on. The file is bigger than last time
+3. Check that the version says **0.4.1** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
@@ -73,10 +74,11 @@ a double battle, a horde, DexNav, Mega Evolution.
 |---|---|
 | X | HD menu |
 | Y in the menu | Save |
+| Map in the menu | the game's own map of Hoenn, B closes it |
 | START in Pokemon, Bag or Pokedex | the game's own version of that screen |
 | A in PC Boxes | pick up, put down. X is the summary, B puts it back |
 | SELECT in PC Boxes | list of all boxes |
-| L + R | the game's bottom screen by hand: off, corner, large. In a battle: HD off or on |
+| L + R | the game's bottom screen (the PokeNav) by hand: off, corner, large. In a battle: HD off or on |
 | D-pad, A, B in battle | same as always |
 | L, R in the battle Bag | other pocket |
 | R at the moves | Mega Evolution on or off |
