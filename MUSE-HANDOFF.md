@@ -3,18 +3,15 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**This is 0.5.1, a test build. Branch only: no release, nothing posted.** It holds everything before it.
+**This is 0.6.0, a test build. Branch only: no release, nothing posted.** It holds everything of the build before it (theme Primal Sapphire, EV / IV viewer, easier taps) and adds one thing:
 
-- **New theme, Primal Sapphire**, in place of the last one: every screen, the left panels too. Decorations stand exactly where Alola Edge's flowers stand, switches have a gem, and pictures on the battle buttons stay inside the button.
-- **EV / IV viewer**: Pokemon, Summary, Stats, then **X** (or tap its sign): every IV and EV with a bar, the totals, and how many EVs are left. X goes back. It reads only, it changes nothing.
-- **Easier taps**: a tap just beside a small button (A, B, L, R, pockets, tabs, rows, the PC's arrows) counts for the nearest one.
-- Pictures, colours and taps only. Saving, items, the PC and the battles' code are as before.
+- **Field panel**: a gem at the top left while you walk. Tap it: the party's HP, live, and three buttons that go straight to Pokemon, Bag and Map. B goes straight back to the game. Options, Display, **Field Panel**: Off, Gem, or Open from the start.
 
-**Bart: push this kit to a branch called `test-0.5.1`, not to main.** The build starts by itself. Give Garrett the `.starsmod` from the finished run.
+**Bart: test the build before this one first.** Push this kit to a new branch called `test-0.6.0`, not to main. If this one misbehaves, the one before is the way back.
 
-All tests pass on a computer. **Not run on a phone yet.**
+All tests pass on a computer and the code compiles for the 3DS. **Not run on a phone yet.**
 
-**Garrett's test:** X, Options, Battle/UI Style, pick **Primal Sapphire**. Open Pokemon, a Summary, Bag, PC Boxes, Pokedex and one easy wild battle. In a Summary go to Stats and press X. Any empty spot or missing picture: go back to Alola Edge and send a screenshot.
+**Garrett's test, save copied first:** walk around, tap the gem, look at the HP. Tap Pokemon, then B. Tap Bag, then B. Tap Map, then B: you should be walking again each time. Then talk to somebody and take one wild battle: the gem must be gone in the battle and come back after it. If a button does nothing or you can't walk, send `stars-sapphire.log`.
 
 ## Muse: build the update
 
@@ -43,7 +40,7 @@ Rules:
 1. Save the new `stars-sapphire.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.5.1** and that it is turned on. The file is bigger than last time
+3. Check that the version says **0.6.0** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
