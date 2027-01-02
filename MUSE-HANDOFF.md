@@ -3,25 +3,25 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**This is 0.12.0, a test build. Branch only: no release, nothing posted.** It holds everything of the builds before it, and adds:
+**This is 0.13.0, a test build. Branch only: no release, nothing posted.** It holds everything of the build before it, Bart's fix to the file list (TitleStyled.cpp) included, and finishes the PC and the start screen:
 
-- **The Continue screen in HD:** your save's card, Mystery Gift and Live Competition, with buttons or by tap.
-- **The Pokemon Center PC in HD:** its messages and its list. Deposit, Withdraw and Organize Boxes open the HD Boxes; B goes back to the PC.
-- **The save screen in HD:** the card (place, date, team, badges, Pokedex, play time, last save), the message and Yes / No, all on the top screen.
+- **Organize Items in HD:** pick up an item, give it to another Pokemon, in the boxes or the party.
+- **Y in the Boxes:** move, take or give an item, release, and "Old box screen" for box names, wallpapers, search and the Battle Box.
+- **The Hall of Fame at the PC in HD.**
+- **The question whether to delete the save** (Up + B + X on the title) in HD.
 
-**Bart:** push this kit to a new branch called `test-0.12.0`, not to main. It takes the place of the build before it; if that one isn't built yet, skip it.
+**Bart:** push this kit to a new branch called `test-0.13.0`, not to main. It takes the place of the build before it.
 
-All tests pass on a computer and the code compiles for the 3DS. **Not run on a phone yet.**
+All tests pass on a computer, every file compiles for the 3DS, and a new check makes sure that no file is missing from the plugin's list. **Not run on a phone yet.**
 
 **Garrett's test, save copied first:**
-1. Start the game, press start: the HD card with your name, place and time. Move down and up, then Continue.
-2. X menu, Save. The HD card and Yes / No show, no old window. Say No once, then save for real.
-3. Pokemon Center PC: deposit one Pokemon, press B back to the PC, then take it out again. Log out and save.
-4. Restart: everything is where you left it. Try Continue by tap this time.
+1. PC, Organize Items: move an item from one Pokemon to another.
+2. In the Boxes press Y: take an item, then give it back.
+3. Y, Old box screen: the game's own opens; B brings you back to the PC.
+4. Release only one you really don't want. Say No once first.
+5. Save, restart: items and boxes are as you left them.
 
 If something is missing or stuck: L + R brings the game's own screen. Then a screenshot, please, and `stars-sapphire.log`.
-
-Still the game's own: Organize Items at the PC, and the question whether to delete a save.
 
 ## Muse: build the update
 
@@ -50,7 +50,7 @@ Rules:
 1. Save the new `stars-sapphire.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.12.0** and that it is turned on. The file is bigger than last time
+3. Check that the version says **0.13.0** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
