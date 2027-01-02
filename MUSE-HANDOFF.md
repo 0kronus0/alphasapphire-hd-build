@@ -1,24 +1,26 @@
-# Alpha Sapphire HD menus: build handoff
+# Project Delta (Alpha Sapphire HD): build handoff
 
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**This is 0.14.0, a test build. Branch only: no release, nothing posted.** New on top of the save screen:
+**This is 0.15.0, a test build. Branch only: no release, nothing posted.** On top of the HD map build:
 
-- **HD map.** The X menu's Map, and the map that opens for Fly: the game's live map at the right in an HD frame, and the place's name, what is there and the line about it in HD beside it.
-- Moving the cursor, tapping, zooming and flying are the game's own, so everything on the map works as before.
-- Alpha Sapphire's extra lists on the map (Pokemon, Trainers, Secret Bases, Berries) still open in the large window, old look. They are next, with flying straight from our menus.
+- **Our own start screen.** Alpha Sapphire opens as **Project Delta**, Pokemon X as **Project Helix**: painted sky, moving logo and emblem, glints, a pulsing PRESS START. It covers the game's opening and title and goes on to the HD Continue screen.
+- **Map fix:** the old top screen no longer flashes in the frame while the HD map opens.
+- "STARTING" shows while the game loads. The app's own first moment before the mod loads stays as it is.
+- **New names everywhere:** the kit, the action, the download and the mod are called Project Delta and Project Helix. Inside it is the same mod, so it takes the old one's place and keeps its settings. The log is still `stars-sapphire.log`.
 
-**Bart:** push this kit to a new branch called `test-0.14.0`, not to main. New files: `Gen6Map.hpp`, `Gen6Map.cpp` (already in the Makefile lists).
+**Bart:** push this kit to a new branch called `test-0.15.0`, not to main. New files: `Gen6Title.hpp`, `Gen6Title.cpp` (already in the Makefile lists) and new pictures, all inside the patch.
 
 All tests pass on a computer, also in other random orders, and every file compiles for the 3DS. **Not run on a phone yet.**
 
 **Garrett's test:**
-1. X menu, Map: move around, tap a few towns. Name and lines change along. B goes back.
-2. Fly: X menu, Pokemon, START for the game's party screen, pick the one with Fly. Choose a town and land there.
-3. Alpha Sapphire only: open one of the map's lists and come back.
+1. Start the game: the new screen comes up, then PRESS START.
+2. START goes to Continue. B there goes back to the new screen.
+3. Close and start again, and this time tap the picture instead.
+4. Load the save, X menu, Map, a few times: no old screen in the frame while it opens.
 
-If the old look shows: a screenshot and `stars-sapphire.log`, please.
+If the old title shows, or it doesn't go on: a screenshot and `stars-sapphire.log`, please.
 
 ## Muse: build the update
 
@@ -26,10 +28,10 @@ Use the **same private repo** as last time.
 
 1. Replace the files in the repo with the ones in this kit, including the hidden
    `.github` folder. The important one is `stars-sapphire.patch`.
-2. Commit and push. "Build Alpha Sapphire HD menus" starts by itself in **Actions**.
-3. When it is green, download the artifact **AlphaSapphire-HD**.
+2. Commit and push. "Build Project Delta" starts by itself in **Actions**.
+3. When it is green, download the artifact **Project-Delta**.
    Ignore `patched-source` and `plugin-only`.
-4. Give Garrett the file `1-Stars/stars-sapphire.starsmod`.
+4. Give Garrett the file `1-Stars/project-delta.starsmod`.
 
 If "Install libctrpf and 3gxtool" fails, that package server was down: re-run the
 failed job. For any other red step, send Opus the last 40 lines of that step.
@@ -44,10 +46,11 @@ Rules:
 
 **Copy your save first** and keep the copy outside the app. Then close the game.
 
-1. Save the new `stars-sapphire.starsmod` to the Files app.
+1. Save the new `project-delta.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.14.0** and that it is turned on. The file is bigger than last time
+   It is the same mod under its new name, **Project Delta**, and takes the old one's place. If both are listed, turn the old one off.
+3. Check that the version says **0.15.0** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 

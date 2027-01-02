@@ -1,4 +1,4 @@
-name: Build Alpha Sapphire HD menus
+name: Build Project Delta
 
 on:
   push:
@@ -89,7 +89,7 @@ jobs:
       - name: Package
         run: |
           mkdir src && tar xzf patched-source.tar.gz -C src
-          python3 src/tools/package-sapphire.py stars-sapphire.3gx out/1-Stars/stars-sapphire.starsmod
+          python3 src/tools/package-sapphire.py stars-sapphire.3gx out/1-Stars/project-delta.starsmod
           manic=out/2-Manic-backup/luma/plugins/000400000011C500
           mkdir -p "$manic"
           # The old one-screen plugin's file name: this one takes its place, so two never load at once.
@@ -99,6 +99,6 @@ jobs:
           find out -type f -exec ls -l {} +
       - uses: actions/upload-artifact@v4
         with:
-          name: AlphaSapphire-HD
+          name: Project-Delta
           path: out
           if-no-files-found: error

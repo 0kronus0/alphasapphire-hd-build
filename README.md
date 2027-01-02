@@ -1,4 +1,4 @@
-# Alpha Sapphire HD menus 
+# Project Delta: Alpha Sapphire in HD
 
 ## Credits
 
