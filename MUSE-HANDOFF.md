@@ -3,23 +3,21 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**This is 0.16.4, a test build. Branch only: no release, nothing posted.** After Garrett's recordings of the last build:
+**This is 0.16.5, a test build. Branch only: no release, nothing posted.** It replaces 0.16.4 / 0.14.4, which crash at boot ("Emulation stopped ... PANIC").
 
-- **Alpha Sapphire's intro:** its forest film is a different part of the game than Pokemon X's film, so the mod thought the intro was over and stepped aside. It now stays up and skips the film.
-- **Smoother title:** no big moving layers any more (the light rays are part of the picture, the drifting clouds are gone), the app itself glides the name, and nothing jumps ahead when the game is busy loading.
-- **Map:** the game's old map screen was seen for about 0.2 seconds when opening. Our own page covers it from the start now.
+- **Boot crash:** the last build let the mod start with no wait at all, while the game was still setting itself up. It waits half a second again, and then until the game itself is ready.
+- Everything else from the last build is the same: Alpha Sapphire's intro film covered and skipped, the calmer title, no old map screen when the map opens.
 
-**Bart:** push this kit to a new branch called `test-0.16.4`, not to main. All changes are inside the patch. Some pictures were removed (`t_cloud*`, `t_rays*`): that is meant.
+**Bart:** push this kit to a new branch called `test-0.16.5`, not to main. Please take the builds of 0.16.4 and 0.14.4 down from the test list, so nobody installs them.
 
-All tests pass on a computer, also in other random orders, and the code compiles for the 3DS. **Not run on a phone yet.**
+All tests pass on a computer and the code compiles for the 3DS. A boot crash can't be seen by those tests: **only the phone can tell.**
 
 **Garrett's test:**
-1. Record the start from tapping the game, hands off until "Press Start".
+1. Start the game three times in a row, from tapping it to "Press Start".
 2. START, Continue, load the save.
-3. Open and close the map twice: no old screen in between.
-4. Watch one story scene or cutscene if there is one: nothing of ours may cover it.
+3. Open and close the map twice.
 
-If something is off: the recording and `stars-sapphire.log`, please.
+If something is off: a screenshot and `stars-sapphire.log`, please.
 
 ## Muse: build the update
 
@@ -49,7 +47,7 @@ Rules:
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
    It is the same mod under its new name, **Project Delta**, and takes the old one's place. If both are listed, turn the old one off.
-3. Check that the version says **0.16.4** and that it is turned on. The file is bigger than last time
+3. Check that the version says **0.16.5** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
