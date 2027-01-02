@@ -3,19 +3,21 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**This is 0.16.3, a test build. Branch only: no release, nothing posted.** After Garrett's recording of the last build:
+**This is 0.16.4, a test build. Branch only: no release, nothing posted.** After Garrett's recordings of the last build:
 
-- **Title:** the game's own logo is gone from it, at his wish. The title is always the project's own page now, and "Press Start" comes as soon as the game takes it. The pictures for the old version are removed.
-- **Intro:** the mod was waiting five seconds before it did anything (the plugin framework's default), and the intro had begun by then. It now starts after a quarter of a second, puts the sky up first and loads the rest later. The skip button press is also sent properly while the intro runs.
+- **Alpha Sapphire's intro:** its forest film is a different part of the game than Pokemon X's film, so the mod thought the intro was over and stepped aside. It now stays up and skips the film.
+- **Smoother title:** no big moving layers any more (the light rays are part of the picture, the drifting clouds are gone), the app itself glides the name, and nothing jumps ahead when the game is busy loading.
+- **Map:** the game's old map screen was seen for about 0.2 seconds when opening. Our own page covers it from the start now.
 
-**Bart:** push this kit to a new branch called `test-0.16.3`, not to main. All changes are inside the patch.
+**Bart:** push this kit to a new branch called `test-0.16.4`, not to main. All changes are inside the patch. Some pictures were removed (`t_cloud*`, `t_rays*`): that is meant.
 
-All tests pass on a computer, also in other random orders, and the code compiles for the 3DS. **Not run on a phone yet.** The earlier start is the part to watch: if the game doesn't start at all, go back to the last build and send the log.
+All tests pass on a computer, also in other random orders, and the code compiles for the 3DS. **Not run on a phone yet.**
 
 **Garrett's test:**
-1. Record the start from tapping the game, without touching anything until "Press Start" has stood for ten seconds.
+1. Record the start from tapping the game, hands off until "Press Start".
 2. START, Continue, load the save.
-3. Map: the pointer and your pin are there, it moves, Y zooms in and out, B closes.
+3. Open and close the map twice: no old screen in between.
+4. Watch one story scene or cutscene if there is one: nothing of ours may cover it.
 
 If something is off: the recording and `stars-sapphire.log`, please.
 
@@ -47,7 +49,7 @@ Rules:
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
    It is the same mod under its new name, **Project Delta**, and takes the old one's place. If both are listed, turn the old one off.
-3. Check that the version says **0.16.3** and that it is turned on. The file is bigger than last time
+3. Check that the version says **0.16.4** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
