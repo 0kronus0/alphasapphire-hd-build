@@ -3,21 +3,21 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**This is 0.13.2, a test build. Branch only: no release, nothing posted.** It is the build before it with the save screen fixed:
+**This is 0.13.3, a test build. Branch only: no release, nothing posted.** It is the build before it with the save screen fixed again:
 
-- **Save from the X menu is in HD now.** The card was there, but as soon as Yes / No came the old window took over: the game keeps "two rows, one column" the other way round than was read. Checked against the game's own code this time.
-- The question whether to delete a save (Up + B + X on the title) had the same fault, fixed too.
-- If the save screen ever falls back to the old one again, `stars-sapphire.log` says why.
+- **Save from the X menu.** The game builds most screens with a numbered list of their parts, but not this one. The mod looked for that list, found none and let the old window show, every time. It now finds the parts by name, as the game does. That lookup was run against the game's own code: 92 of 92 the same in both games.
+- The same lookup now backs up the PC, start, Hall of Fame and ability-sign readers.
 
-**Bart:** push this kit to a new branch called `test-0.13.2`, not to main. It takes the place of the build before it.
+**Bart:** push this kit to a new branch called `test-0.13.3`, not to main. It takes the place of the build before it.
 
-All tests pass on a computer, also in many other random orders, and every file compiles for the 3DS. **Not run on a phone yet.**
+All tests pass on a computer, also in other random orders, and every file compiles for the 3DS. **Not run on a phone yet.**
 
 **Garrett's test:**
-1. X menu, Save: the HD card stays up with Yes / No. Say No.
-2. Save again, Yes, by button; once more by tap. Restart and load.
+1. Check that the mod's page says 0.13.3.
+2. X menu, Save: the HD card, message and Yes / No. Say No.
+3. Save again and say Yes. Restart and load it.
 
-If the old window shows: a screenshot and `stars-sapphire.log`, please.
+If the old window still shows: `stars-sapphire.log`, please.
 
 ## Muse: build the update
 
@@ -46,7 +46,7 @@ Rules:
 1. Save the new `stars-sapphire.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.13.2** and that it is turned on. The file is bigger than last time
+3. Check that the version says **0.13.3** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
