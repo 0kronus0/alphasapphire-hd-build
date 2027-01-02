@@ -3,15 +3,15 @@
 For Garrett's iPhone. Stars Deluxe's redrawn menus (the ones Ultra Sun has), now for
 Pokemon Alpha Sapphire. **Stars app first. Manic is only the backup.**
 
-**This is 0.6.0, a test build. Branch only: no release, nothing posted.** It holds everything of the build before it (theme Primal Sapphire, EV / IV viewer, easier taps) and adds one thing:
+**This is 0.6.1, a test build. Branch only: no release, nothing posted.** One fix over the field panel build:
 
-- **Field panel**: a gem at the top left while you walk. Tap it: the party's HP, live, and three buttons that go straight to Pokemon, Bag and Map. B goes straight back to the game. Options, Display, **Field Panel**: Off, Gem, or Open from the start.
+- **The dark screen is gone.** The panel's layer covered the whole picture, and the Stars app puts an almost black sheet behind any layer that large (360 x 200 or more), because it takes it for a menu. The layer now covers only its corner at the top left. Nothing else changed: same gem, same HP, same buttons.
 
-**Bart: test the build before this one first.** Push this kit to a new branch called `test-0.6.0`, not to main. If this one misbehaves, the one before is the way back.
+**Bart:** push this kit to a new branch called `test-0.6.1`, not to main. It takes the place of the field panel build before it.
 
-All tests pass on a computer and the code compiles for the 3DS. **Not run on a phone yet.**
+All tests pass on a computer, with a new one that fails if the layer ever gets that large again. **This fix has not run on a phone yet.**
 
-**Garrett's test, save copied first:** walk around, tap the gem, look at the HP. Tap Pokemon, then B. Tap Bag, then B. Tap Map, then B: you should be walking again each time. Then talk to somebody and take one wild battle: the gem must be gone in the battle and come back after it. If a button does nothing or you can't walk, send `stars-sapphire.log`.
+**Garrett's test, save copied first:** walk around: the picture must be as bright as always, with the gem there, and with the panel open. Then X and B, one wild battle, and talk to somebody: still bright each time.
 
 ## Muse: build the update
 
@@ -40,7 +40,7 @@ Rules:
 1. Save the new `stars-sapphire.starsmod` to the Files app.
 2. In Stars, open **Mods**, tap **+**, pick the file. If it asks to replace the old one, say yes.
    Leave the game and your save alone. Nothing needs deleting.
-3. Check that the version says **0.6.0** and that it is turned on. The file is bigger than last time
+3. Check that the version says **0.6.1** and that it is turned on. The file is bigger than last time
    (about 50 MB) because it now holds the pictures of both looks.
 4. Start the game and load your save.
 
