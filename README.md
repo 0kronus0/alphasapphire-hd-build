@@ -1,4 +1,6 @@
-# Alpha Sapphire HD menus 
+# Project Delta: Alpha Sapphire in HD
+
+Formerly Alpha Sapphire HD. 
 
 ## Credits
 
@@ -15,7 +17,7 @@ Grab the `.starsmod` from Releases, import your own game dump in the Stars app, 
 
 ## Roadmap
 
-Current public release: **0.4.1** (Deep Tide theme, Map button, HD menus and battle).
+Current public release: **0.4.1** (Deep Tide theme, Map button, HD menus and battle). Project Delta test builds are in phone testing.
 A much bigger update is in phone testing now. It is not in the public download yet.
 
 ### Done, phone-proven in test builds
@@ -43,6 +45,8 @@ A much bigger update is in phone testing now. It is not in the public download y
 No dates promised. Each piece ships only after it is proven on a real phone.
 
 ## Screenshots
+
+![Project Delta title](docs/screenshots/title-delta.jpg)
 
 ![X menu](docs/screenshots/x-menu.jpg)
 ![Party](docs/screenshots/party.jpg)
